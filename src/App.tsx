@@ -1,55 +1,217 @@
-import PictureEverydayVideo from './assets/picture-everyday.mp4'
+import { useEffect, useRef, useState } from 'react'
+import { Volume2, VolumeX, CornerDownLeft } from 'lucide-react'
+import { Journey, stops } from './drive/journey'
+import { DriveAudio } from './drive/audio'
 import './App.css'
-import { ChevronRight } from 'lucide-react'
-import { Link } from 'wouter'
-import { useState } from 'react'
-function App() {
-  const [darkModeEnabled, setDarkModeEnabled] = useState(false)
+import './drive.css'
+
+function Timeline() {
   return (
-    <div className="flex vw-100 flex-col md:flex-row h-screen justify-center items-center">
-      <div>
-        <div className="md:text-6xl text-3xl w-full text-center md:text-left px-5 changa-one-regular py-3">Yaseen Halabi</div>
-        <div className="w-full px-5 flex flex-col md:flex-row md:gap-4 gap-0 md:min-w-130" >
-          <video
-            className="h-60 mb-3 md:mb-0"
-            src={PictureEverydayVideo}
-            autoPlay
-            loop
-            playsInline
-            muted
-          />
-          <div className="flex flex-col text-sm md:text-base gap-auto md:justify-evenly gap-1 mb-3 max-w-100">
-            <div>Welcome to my site! A couple things you should know:</div>
-            <div>1) This website was <a target="_blank" className="underline text-blue-600" href="https://github.com/yaseenhalabi/yaseen-halabi-portfolio-site.git">handcrafted</a>, no LLMs.</div>
-            <div>2) I enjoy solving problems with software. I also enjoy solving problems with software.</div>
-            <div>3) We should chat. Even for no reason!</div>
-            <div className="flex flex-row items-center gap-2">
-              <div>DM me on LinkedIn: </div>
-              <a className="cursor-pointer" href="https://www.linkedin.com/in/yaseenhalabi/">
-                <img className="h-8 object-cover" src="https://upload.wikimedia.org/wikipedia/commons/thumb/8/81/LinkedIn_icon.svg/1280px-LinkedIn_icon.svg.png?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail"/>
-              </a>
-            </div>
-<label className="inline-flex items-center cursor-pointer select-none">
-      <input
-        type="checkbox"
-        checked={darkModeEnabled}
-        onChange={() => setDarkModeEnabled(!darkModeEnabled)}
-        className="sr-only peer"
-      />
-      <div className="relative w-11 h-6 bg-gray-200 peer-focus:outline-none  rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-400"></div>
-      <span className="ms-3 text-sm font-medium text-gray-900">
-        {darkModeEnabled ? 'You expected me to make a dark mode? Thats mad lame' : 'Light mode on'}
-      </span>
-    </label>
-          </div>
-        </div>
-      </div>
-      <div className="flex w-full h-full justify-center">
-        <Link href="/projects" className="bg-blue-400 w-full py-10 text-white text-xl font-bold flex justify-center items-center cursor-pointer"><span>Work/Projects</span><ChevronRight /></Link>
-        <Link href="/life" className="bg-red-400 w-full py-10 text-white text-xl font-bold flex justify-center items-center cursor-pointer"><span>Life</span><ChevronRight /></Link>
-      </div>
-    </div>
+    <main className="drive-history">
+      <h1>Yaseen Halabi</h1>
+      <p>Product Engineer</p>
+      <ol>
+        {stops.map((s) => (
+          <li key={s.title}>
+            <small>{s.city}</small>
+            <h2>{s.title}</h2>
+            <p>{s.story}</p>
+          </li>
+        ))}
+      </ol>
+      <p>
+        Contact me at <a href="mailto:yaseenhalabi@gmail.com">yaseenhalabi@gmail.com</a>.
+      </p>
+    </main>
   )
 }
 
+function App() {
+  const host = useRef<HTMLDivElement>(null),
+    video = useRef<HTMLVideoElement>(null),
+    prompt = useRef<HTMLDialogElement>(null)
+  const audio = useRef<DriveAudio | null>(null),
+    startButton = useRef<HTMLButtonElement>(null)
+  const [, refresh] = useState(0),
+    [j] = useState(() => new Journey(() => refresh((n) => n + 1)))
+  const [ready, setReady] = useState(false),
+    [muted, setMuted] = useState(true)
+  const [fallback, setFallback] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const phase = j.phase,
+    started = phase !== 'parked' && phase !== 'sound'
+  useEffect(() => {
+    const pref = matchMedia('(prefers-reduced-motion: reduce)')
+    const change = () => {
+      if (pref.matches) setFallback(true)
+    }
+    pref.addEventListener('change', change)
+    return () => pref.removeEventListener('change', change)
+  }, [])
+  useEffect(() => {
+    if (fallback || !host.current) return
+    let active = true,
+      dispose: (() => void) | undefined
+    const sound = new DriveAudio()
+    audio.current = sound
+    const fail = () => {
+      if (active) setFallback(true)
+    }
+    void import('./drive/scene')
+      .then(({ mountDrive }) => {
+        if (!active || !host.current) return
+        dispose = mountDrive(
+          host.current,
+          j,
+          () => {
+            sound.update(j)
+            if (video.current) {
+              const rate = Math.min(4, 0.25 + j.speed / 48)
+              if (Math.abs(video.current.playbackRate - rate) > 0.025) video.current.playbackRate = rate
+            }
+          },
+          fail,
+        )
+        setReady(true)
+      })
+      .catch(fail)
+    function visibility() {
+      sound.visibility(document.hidden)
+      if (j.phase === 'parked' || j.phase === 'sound') return
+      if (document.hidden) video.current?.pause()
+      else void video.current?.play().catch(() => {})
+    }
+    document.addEventListener('visibilitychange', visibility)
+    return () => {
+      active = false
+      dispose?.()
+      sound.close()
+      audio.current = null
+      document.removeEventListener('visibilitychange', visibility)
+    }
+  }, [j, fallback])
+  useEffect(() => {
+    if (!ready || fallback) return
+    function key(e: KeyboardEvent) {
+      if (e.code !== 'Space' || e.altKey || e.ctrlKey || e.metaKey || j.phase === 'sound') return
+      // Preserve native activation of secondary controls when they have focus.
+      if (
+        e.target instanceof HTMLElement &&
+        e.target.closest('a,button') &&
+        !e.target.closest('[data-drive-action]')
+      )
+        return
+      e.preventDefault()
+      if (!e.repeat) j.press()
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [j, ready, fallback])
+  useEffect(() => {
+    if (phase === 'sound') prompt.current?.showModal()
+    else if (prompt.current?.open) prompt.current.close()
+  }, [phase])
+  function start(enabled: boolean) {
+    if (j.phase !== 'sound') return
+    setMuted(!enabled)
+    void audio.current?.start(enabled).catch(() => setMuted(true))
+    if (video.current) {
+      video.current.playbackRate = 0.25
+      void video.current.play().catch(() => {})
+    }
+    j.start()
+    host.current?.focus({ preventScroll: true })
+  }
+  if (fallback) return <Timeline />
+  return (
+    <main className={'drive ' + (started ? 'is-driving' : 'is-parked') + ' phase-' + phase}>
+      <div
+        className="drive-canvas"
+        ref={host}
+        tabIndex={-1}
+        aria-label="Animated road through Yaseen’s career"
+      />
+      <header className="drive-heading">
+        <h1>Yaseen Halabi</h1>
+        <p>Product Engineer</p>
+      </header>
+      <video
+        className="drive-film"
+        ref={video}
+        src="/drive/picture-everyday.mp4"
+        aria-label="Picture Everyday"
+        muted
+        playsInline
+        loop
+        preload="metadata"
+        hidden={!started}
+      />
+      {started && (
+        <button
+          className="drive-audio"
+          aria-label={muted ? 'Turn sound on' : 'Mute sound'}
+          aria-pressed={!muted}
+          onClick={() => {
+            void audio.current?.setMuted(!muted).catch(() => setMuted(true))
+            setMuted(!muted)
+            host.current?.focus({ preventScroll: true })
+          }}
+        >
+          {muted ? <VolumeX /> : <Volume2 />}
+        </button>
+      )}
+      {phase === 'parked' && (
+        <div className="drive-controls">
+          <button
+            className="drive-key"
+            ref={startButton}
+            data-drive-action
+            disabled={!ready}
+            onClick={() => j.press()}
+          >
+            {ready ? 'Press Space' : 'Loading drive…'}
+            <span className="key-groove" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      {phase === 'sign' && (
+        <>
+          <div className="sr-only" role="status">
+            {stops[j.chapter].city}. {stops[j.chapter].title}. {stops[j.chapter].story}
+          </div>
+          <div className="drive-controls">
+            <button className="drive-key boost" data-drive-action onClick={() => j.press()}>
+              Space to boost
+              <span className="key-groove" aria-hidden="true" />
+            </button>
+          </div>
+        </>
+      )}
+      {phase === 'contact' && (
+        <div className="drive-bubble" role="status">
+          Contact me at <a href="mailto:yaseenhalabi@gmail.com">yaseenhalabi@gmail.com</a>.
+        </div>
+      )}
+      <dialog
+        ref={prompt}
+        className="drive-dialog"
+        aria-labelledby="sound-title"
+        onCancel={(e) => {
+          e.preventDefault()
+          j.enter('parked')
+          requestAnimationFrame(() => startButton.current?.focus())
+        }}
+      >
+        <Volume2 aria-hidden="true" />
+        <h2 id="sound-title">Drive with sound?</h2>
+        <p>Hear the engine and the soundtrack.</p>
+        <button className="sound-primary" onClick={() => start(true)} autoFocus>
+          Turn on audio <CornerDownLeft size={18} />
+        </button>
+        <button className="sound-secondary" onClick={() => start(false)}>
+          Drive muted
+        </button>
+      </dialog>
+    </main>
+  )
+}
 export default App

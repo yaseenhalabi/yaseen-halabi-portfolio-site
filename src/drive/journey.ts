@@ -1,0 +1,79 @@
+export const stops = [
+  {
+    city: 'Champaign',
+    title: 'University of Illinois',
+    story: 'I came to Champaign, Illinois, to study computer science at UIUC.',
+  },
+  {
+    city: 'Chicago',
+    title: 'Pathlit',
+    story: 'Freshman year, I joined Pathlit in Chicago as one of its founding engineers.',
+  },
+  {
+    city: 'London',
+    title: 'Zymbly',
+    story:
+      'I moved to London as Zymbly’s sole founding engineer. I helped land our first contracts and our first customer. Zymbly got into YC after I left.',
+  },
+  {
+    city: 'Champaign',
+    title: 'Delay & EventsAtUIUC',
+    story:
+      'Back in Champaign, I built Delay. It reached 12,000 downloads and 400 paying subscribers. I also built EventsAtUIUC, which reached 10,000 page views.',
+  },
+  {
+    city: 'San Francisco',
+    title: 'Arcade',
+    story: 'I moved to San Francisco to become Arcade’s first intern and a Kleiner Perkins Fellow.',
+  },
+]
+export const marks = [36, 95, 189, 338, 560, 890]
+export const lenses = [52, 60, 70, 80, 90, 100]
+export type Phase = 'parked' | 'sound' | 'race' | 'sign' | 'brake' | 'window' | 'contact'
+export class Journey {
+  phase: Phase = 'parked'
+  chapter = 0
+  time = 0
+  distance = 0
+  speed = 0
+  origin = 0
+  onChange: () => void
+  constructor(onChange: () => void) {
+    this.onChange = onChange
+  }
+  enter(phase: Phase) {
+    this.phase = phase
+    this.time = 0
+    this.origin = this.distance
+    this.onChange()
+  }
+  press() {
+    if (this.phase === 'parked') this.enter('sound')
+    else if (this.phase === 'sign') {
+      this.chapter++
+      this.enter('race')
+    }
+  }
+  start() {
+    if (this.phase === 'sound') this.enter('race')
+  }
+  tick(dt: number) {
+    this.time += dt
+    if (this.phase === 'race') {
+      const t = Math.min(1, this.time / 2)
+      const span = marks[this.chapter] - this.origin
+      this.distance = this.origin + span * (0.28 * t + 0.72 * t * t)
+      this.speed = (span * (0.28 + 1.44 * t)) / 2
+      if (t === 1) this.enter(this.chapter === stops.length ? 'brake' : 'sign')
+    } else if (this.phase === 'sign') {
+      this.speed = 0.38
+      this.distance = this.origin + this.speed * Math.min(this.time, 10)
+      if (this.time >= 10) this.press()
+    } else if (this.phase === 'brake') {
+      const t = Math.min(this.time / 2.1, 1)
+      this.speed = 155 * (1 - t) ** 3
+      this.distance = this.origin + ((155 * 2.1) / 4) * (1 - (1 - t) ** 4)
+      if (t === 1) this.enter('window')
+    } else if (this.phase === 'window' && this.time >= 3.6) this.enter('contact')
+  }
+}

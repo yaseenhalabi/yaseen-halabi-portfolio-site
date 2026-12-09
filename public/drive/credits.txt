@@ -1,0 +1,8 @@
+Road surface: Aerial Asphalt 01, Poly Haven (CC0).
+https://polyhaven.com/a/aerial_asphalt_01
+
+Sky: Kloofendal 48d Partly Cloudy (Pure Sky), Poly Haven (CC0).
+https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+
+Instrument Serif is distributed under the SIL Open Font License.
+See font-license.txt.

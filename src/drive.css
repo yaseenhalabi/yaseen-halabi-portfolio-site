@@ -1,0 +1,313 @@
+/* Hallmark · theme: custom · idea: a road movie with a single ignition key · hero: name above a prairie horizon · scope: app */
+/* Critique: controls clear the car silhouette and collapse into the margins as soon as the engine catches. */
+:root {
+  --drive-paper: #fff9e9;
+  --drive-ink: #1b241e;
+  --drive-coal: #232720;
+  --drive-green: #164844;
+  --drive-key: #ffbc5c;
+  --drive-key-edge: #b7572b;
+  --drive-flare: #ed754a;
+  --drive-focus: #ffd57b;
+  --drive-shadow: rgb(18 29 30 / 45%);
+  --drive-scrim: rgb(13 28 28 / 62%);
+  --drive-empty: transparent;
+  --drive-title: 'Drive Serif', Georgia, serif;
+  --drive-body: 'Helvetica Neue', Arial, sans-serif;
+}
+@font-face {
+  font-family: 'Drive Serif';
+  src: url('/drive/instrument-serif.ttf') format('truetype');
+  font-display: swap;
+}
+html,
+body {
+  overflow-x: clip;
+}
+.drive {
+  position: relative;
+  isolation: isolate;
+  height: 100svh;
+  min-height: 320px;
+  overflow: clip;
+  color: var(--drive-paper);
+  background: var(--drive-green);
+  font-family: var(--drive-body);
+}
+.drive-canvas,
+.drive-canvas canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+.drive::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    var(--drive-scrim),
+    var(--drive-empty) 34%,
+    var(--drive-empty) 73%,
+    var(--drive-shadow)
+  );
+}
+.drive-heading {
+  position: absolute;
+  z-index: 2;
+  top: max(4.8svh, env(safe-area-inset-top));
+  inset-inline: 0;
+  text-align: center;
+  pointer-events: none;
+}
+.drive-heading h1,
+.drive-dialog h2,
+.drive-history h1,
+.drive-history h2 {
+  font-family: var(--drive-title);
+  font-weight: 400;
+  line-height: 0.98;
+  min-width: 0;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+.drive-heading h1 {
+  font-size: clamp(4rem, 8.8vw, 8rem);
+  letter-spacing: -0.046em;
+  text-shadow: 0 2px 22px var(--drive-shadow);
+}
+.drive-heading p {
+  font-size: clamp(1rem, 1.4vw, 1.3rem);
+  margin-top: 0.4rem;
+  text-shadow: 0 1px 6px var(--drive-shadow);
+}
+.is-driving .drive-heading {
+  top: max(1.4rem, env(safe-area-inset-top));
+}
+.is-driving .drive-heading h1 {
+  font-size: clamp(1.8rem, 3.3vw, 3rem);
+}
+.is-driving .drive-heading p {
+  font-size: 0.94rem;
+  margin-top: 0.2rem;
+}
+.drive-controls {
+  position: absolute;
+  inset-inline: 0;
+  bottom: max(6.5svh, env(safe-area-inset-bottom));
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+}
+.drive button {
+  cursor: pointer;
+  font-family: var(--drive-body);
+}
+.drive-key {
+  position: relative;
+  display: grid;
+  place-items: center;
+  gap: 0.42rem;
+  padding: 0.78rem 2.6rem 0.6rem;
+  border: 1px solid var(--drive-paper);
+  background: linear-gradient(120deg, var(--drive-key) 12%, var(--drive-flare) 96%);
+  color: var(--drive-ink);
+  border-radius: 0.65rem;
+  box-shadow:
+    0 5px 0 var(--drive-key-edge),
+    0 9px 22px var(--drive-shadow);
+  font-size: 1.16rem;
+  font-weight: 700;
+  animation: key-idle 2.8s ease-in-out infinite;
+}
+.key-groove {
+  display: block;
+  width: 2.85rem;
+  height: 0.28rem;
+  border: 1.5px solid currentColor;
+  border-top: 0;
+  border-radius: 0 0 2px 2px;
+}
+.drive-key.boost {
+  font-size: 1rem;
+  padding: 0.63rem 1.65rem 0.5rem;
+}
+.drive-key:disabled {
+  cursor: progress;
+  animation: none;
+}
+.drive-key:active {
+  transform: translateY(3px);
+}
+@keyframes key-idle {
+  0%,
+  65%,
+  100% {
+    transform: translateY(0);
+  }
+  78% {
+    transform: translateY(-4px);
+  }
+}
+.drive-film {
+  position: absolute;
+  z-index: 2;
+  top: max(1.4rem, env(safe-area-inset-top));
+  left: max(1.4rem, env(safe-area-inset-left));
+  width: clamp(3.7rem, 6.8vw, 6.8rem);
+  aspect-ratio: 1080/1780;
+  object-fit: cover;
+  border: 2px solid var(--drive-paper);
+  box-shadow: 0 2px 12px var(--drive-shadow);
+}
+.drive-audio {
+  position: absolute;
+  z-index: 2;
+  top: max(1.4rem, env(safe-area-inset-top));
+  right: max(1.4rem, env(safe-area-inset-right));
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: var(--drive-scrim);
+  color: var(--drive-paper);
+  border: 1px solid var(--drive-paper);
+  border-radius: 50%;
+}
+.drive-audio svg {
+  width: 20px;
+}
+.drive button:focus-visible,
+.drive a:focus-visible,
+.drive-history a:focus-visible {
+  outline: 3px solid var(--drive-focus);
+  outline-offset: 4px;
+}
+.drive-history a:focus-visible,
+.drive-bubble a:focus-visible,
+.drive-dialog button:focus-visible {
+  outline-color: var(--drive-green);
+}
+.drive button:hover {
+  filter: brightness(1.08);
+}
+.drive-dialog {
+  position: fixed;
+  margin: auto;
+  width: min(23rem, calc(100% - 2rem));
+  border-radius: 1rem;
+  padding: 2rem;
+  text-align: center;
+  background: var(--drive-paper);
+  color: var(--drive-ink);
+  box-shadow: 0 12px 60px var(--drive-shadow);
+}
+.drive-dialog::backdrop {
+  background: var(--drive-scrim);
+}
+.drive-dialog > svg {
+  margin: 0 auto 1rem;
+}
+.drive-dialog h2 {
+  font-size: 2.9rem;
+}
+.drive-dialog p {
+  margin: 0.7rem 0 1.65rem;
+}
+.sound-primary,
+.sound-secondary {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 0.4rem;
+}
+.sound-primary {
+  background: var(--drive-green);
+  color: var(--drive-paper);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+}
+.sound-secondary {
+  margin-top: 0.3rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.drive-bubble {
+  position: absolute;
+  z-index: 3;
+  left: 62%;
+  top: 23%;
+  max-width: min(21rem, 90%);
+  padding: 1.2rem 1.5rem;
+  color: var(--drive-ink);
+  background: var(--drive-paper);
+  border-radius: 1.2rem 1.2rem 1.2rem 0.12rem;
+  box-shadow: 0 3px 22px var(--drive-shadow);
+  font-size: 1.05rem;
+}
+.drive-bubble::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -0.84rem;
+  border: 0.52rem solid var(--drive-empty);
+  border-left-color: var(--drive-paper);
+  border-top-color: var(--drive-paper);
+}
+.drive-bubble a,
+.drive-history a {
+  color: var(--drive-green);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.17em;
+}
+.drive-history {
+  min-height: 100svh;
+  padding: clamp(2rem, 7vw, 6rem) max(6vw, calc((100% - 44rem) / 2));
+  background: var(--drive-paper);
+  color: var(--drive-ink);
+  font-family: var(--drive-body);
+}
+.drive-history h1 {
+  font-size: clamp(3.8rem, 8vw, 6rem);
+}
+.drive-history ol {
+  margin-block: 2rem;
+  list-style: none;
+}
+.drive-history li {
+  border-top: 1px solid var(--drive-ink);
+  padding-block: 1rem;
+}
+.drive-history h2 {
+  font-size: 2.2rem;
+  margin-block: 0.25rem 0.65rem;
+}
+@media (max-width: 600px) {
+  .drive-film {
+    left: 0.8rem;
+    top: 0.9rem;
+    width: 3.7rem;
+  }
+  .drive-audio {
+    top: 0.9rem;
+    right: 0.8rem;
+  }
+  .drive-bubble {
+    left: 12%;
+    top: 24%;
+    max-width: 82%;
+    padding: 0.85rem 1rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drive-key {
+    animation: none;
+  }
+}
