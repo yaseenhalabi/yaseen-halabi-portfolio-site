@@ -21,13 +21,18 @@ export function syncFilm(video: HTMLVideoElement, journey: Journey) {
   const lastFrameTime = Math.max(0, duration - frameSeconds)
   const closingSeconds = brakeSeconds + windowSeconds
   const closingRate = Math.min(0.5, (lastFrameTime * 0.1) / closingSeconds)
-  // Give the drive to the first sign a larger share of the film. Normalize by
-  // the same extra distance so the last portrait still lands on the window shot.
-  const secondsPerUnit =
-    (lastFrameTime - closingSeconds * closingRate) / (stoppedDistance + marks[0] * openingBoost)
-  const openingDistance = Math.min(journey.distance, marks[0])
-  let target = (journey.distance + openingDistance * openingBoost) * secondsPerUnit
-  let rate = journey.speed * secondsPerUnit * (journey.distance < marks[0] ? 1 + openingBoost : 1)
+  const secondsPerUnit = (lastFrameTime - closingSeconds * closingRate) / stoppedDistance
+  let target = journey.distance * secondsPerUnit
+  let rate = journey.speed * secondsPerUnit
+  if (journey.distance < marks[0]) {
+    target *= 1 + openingBoost
+    rate *= 1 + openingBoost
+  } else if (journey.distance < marks[2]) {
+    // Ease the opening lead back to zero by London so the later stops keep their timing.
+    const taper = (marks[0] * openingBoost) / (marks[2] - marks[0])
+    target += (marks[2] - journey.distance) * taper * secondsPerUnit
+    rate *= 1 - taper
+  }
   if (journey.phase === 'brake' || journey.phase === 'window') {
     target += closingRate * (journey.time + (journey.phase === 'window' ? brakeSeconds : 0))
     rate += closingRate
