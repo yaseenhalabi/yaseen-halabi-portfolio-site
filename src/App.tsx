@@ -55,10 +55,16 @@ function App() {
       if (active) setFallback(true)
     }
     void import('./drive/scene')
-      .then(({ mountDrive }) => {
+      .then(async ({ mountDrive, loadCarBody, disposeMeshes }) => {
         if (!active || !host.current) return
+        const body = await loadCarBody()
+        if (!active || !host.current) {
+          disposeMeshes(body)
+          return
+        }
         dispose = mountDrive(
           host.current,
+          body,
           j,
           () => {
             sound.update(j)
@@ -96,7 +102,7 @@ function App() {
       }
       host.current?.focus({ preventScroll: true })
     }
-    j.press()
+    j.press(performance.now())
   }, [j, muted])
   useEffect(() => {
     if (!ready || fallback) return

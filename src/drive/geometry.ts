@@ -32,17 +32,6 @@ export function bar(parent: T.Object3D, a: number[], b: number[], r: number, mat
   parent.add(mesh)
   return mesh
 }
-export function polygon(parent: T.Object3D, points: number[][], mat: T.Material) {
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(points.flat(), 3))
-  const indices = []
-  for (let i = 1; i < points.length - 1; i++) indices.push(0, i, i + 1)
-  geo.setIndex(indices)
-  geo.computeVertexNormals()
-  const mesh = new T.Mesh(geo, mat)
-  parent.add(mesh)
-  return mesh
-}
 export function canvasMap(w: number, h: number, paint: (c: CanvasRenderingContext2D) => void) {
   const canvas = document.createElement('canvas')
   canvas.width = w

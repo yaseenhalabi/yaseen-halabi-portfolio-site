@@ -6,3 +6,32 @@ https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
 
 Instrument Serif is distributed under the SIL Open Font License.
 See font-license.txt.
+
+Car Concept body and textures by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH (CC BY 4.0), based on Unity Fan's public-domain concept car. Adapted geometry, materials, wheels, driver's window, and registration for this drive.
+https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
+https://creativecommons.org/licenses/by/4.0/
+
+Meadow and shoulder surfaces: Aerial Grass Rock and Gravelly Sand, Poly Haven (CC0).
+https://polyhaven.com/a/aerial_grass_rock
+https://polyhaven.com/a/gravelly_sand
+
+Photographic scenery
+Adapted images retain their respective source licenses.
+
+chicago-skyline.webp: Chicago Skyline Sunrise Panorama (2015).jpg by Jeff Turner from Santa Clarita, CA, United States (CC BY 2.0). Cropped and sky masked.
+https://commons.wikimedia.org/wiki/File:Chicago_Skyline_Sunrise_Panorama_(2015).jpg
+https://creativecommons.org/licenses/by/2.0
+
+london-skyline.webp: London skyline 2012 panorama.jpg by Wjfox2005 (CC BY-SA 2.5). Cropped and sky masked.
+https://commons.wikimedia.org/wiki/File:London_skyline_2012_panorama.jpg
+https://creativecommons.org/licenses/by-sa/2.5
+
+marin-headlands.webp: Marin Headlands with Rodeo Beach.jpg by Brocken Inaglory (Public domain). Cropped and sky masked.
+https://commons.wikimedia.org/wiki/File:Marin_Headlands_with_Rodeo_Beach.jpg
+
+foellinger.webp: Foellinger Auditorium - UIUC - DSC09127.JPG by Daderot (Public domain). Facade rectified and color adjusted.
+https://commons.wikimedia.org/wiki/File:Foellinger_Auditorium_-_UIUC_-_DSC09127.JPG
+
+oak.webp: Isolated oak tree by the Sussex Border Path - geograph.org.uk - 1875136.jpg by N Chadwick (CC BY-SA 2.0). Cropped and background masked.
+https://commons.wikimedia.org/wiki/File:Isolated_oak_tree_by_the_Sussex_Border_Path_-_geograph.org.uk_-_1875136.jpg
+https://creativecommons.org/licenses/by-sa/2.0

@@ -27,6 +27,7 @@ export const stops = [
     story: 'I moved to San Francisco to become Arcade’s first intern and a Kleiner Perkins Fellow.',
   },
 ]
+const driveSeconds = 3.5
 export const marks = [36, 95, 189, 338, 560, 890]
 export const lenses = [52, 60, 70, 80, 90, 100]
 export type Phase = 'parked' | 'race' | 'sign' | 'brake' | 'window' | 'contact'
@@ -37,6 +38,7 @@ export class Journey {
   distance = 0
   speed = 0
   origin = 0
+  lastInputTime = -Infinity
   onChange: () => void
   constructor(onChange: () => void) {
     this.onChange = onChange
@@ -47,9 +49,11 @@ export class Journey {
     this.origin = this.distance
     this.onChange()
   }
-  press() {
+  press(inputTime?: number) {
+    if (this.phase !== 'parked' && this.phase !== 'sign') return
+    if (inputTime !== undefined) this.lastInputTime = inputTime
     if (this.phase === 'parked') this.enter('race')
-    else if (this.phase === 'sign') {
+    else {
       this.chapter++
       this.enter('race')
     }
@@ -57,10 +61,10 @@ export class Journey {
   tick(dt: number) {
     this.time += dt
     if (this.phase === 'race') {
-      const t = Math.min(1, this.time / 2)
+      const t = Math.min(1, this.time / driveSeconds)
       const span = marks[this.chapter] - this.origin
       this.distance = this.origin + span * (0.28 * t + 0.72 * t * t)
-      this.speed = (span * (0.28 + 1.44 * t)) / 2
+      this.speed = (span * (0.28 + 1.44 * t)) / driveSeconds
       if (t === 1) this.enter(this.chapter === stops.length ? 'brake' : 'sign')
     } else if (this.phase === 'sign') {
       this.speed = 0.38
