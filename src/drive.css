@@ -3,11 +3,9 @@
 :root {
   --drive-paper: #fff9e9;
   --drive-ink: #1b241e;
-  --drive-coal: #232720;
   --drive-green: #164844;
-  --drive-key: #ffbc5c;
-  --drive-key-edge: #b7572b;
-  --drive-flare: #ed754a;
+  --drive-key: #a9dc88;
+  --drive-key-edge: #629c59;
   --drive-focus: #ffd57b;
   --drive-shadow: rgb(18 29 30 / 45%);
   --drive-scrim: rgb(13 28 28 / 62%);
@@ -102,6 +100,13 @@ body {
   z-index: 2;
   display: flex;
   justify-content: center;
+  visibility: hidden;
+  transition: visibility 0s 150ms;
+}
+.phase-parked .drive-controls,
+.phase-sign .drive-controls {
+  visibility: visible;
+  transition-delay: 0s;
 }
 .drive button {
   cursor: pointer;
@@ -110,55 +115,56 @@ body {
 .drive-key {
   position: relative;
   width: min(22rem, calc(100% - 3rem));
-  padding: 0 0 0.64rem;
-  border-radius: 0.85rem;
-  background: linear-gradient(to bottom, var(--drive-flare), var(--drive-key-edge));
-  box-shadow:
-    0 2px 0 var(--drive-coal),
-    0 8px 14px var(--drive-shadow);
+  height: 4.65rem;
+  border-radius: 1.05rem;
+  background: var(--drive-empty);
   color: var(--drive-ink);
   font-size: 1.16rem;
   font-weight: 700;
 }
-.key-face {
-  display: grid;
-  place-items: center;
-  gap: 0.36rem;
-  padding: 0.72rem 1rem 0.52rem;
-  margin-inline: 0.25rem;
-  border: 1px solid var(--drive-paper);
-  border-radius: 0.65rem;
-  background: linear-gradient(155deg, var(--drive-key) 40%, var(--drive-flare));
-  transform: perspective(16rem) rotateX(12deg);
-  transform-origin: center bottom;
-  animation: key-idle 2.8s ease-in-out infinite;
-}
-.key-groove {
-  width: 42%;
-  height: 0.24rem;
+.drive-key::before {
+  content: '';
+  position: absolute;
+  inset: 0.27rem 0 0;
   border: 1.5px solid currentColor;
-  border-top: 0;
-  border-radius: 0 0 3px 3px;
+  border-radius: inherit;
+  background: var(--drive-key-edge);
+  transform-origin: bottom;
+  transition: transform 90ms ease-out;
 }
-.drive-key.boost {
-  width: min(16rem, calc(100% - 3rem));
-  font-size: 1rem;
+.key-face {
+  position: absolute;
+  inset: 0 0.35rem 0.78rem;
+  padding: 0.45rem 0.8rem;
+  border: 1.5px solid currentColor;
+  border-radius: 0.9rem;
+  background: var(--drive-key);
+  text-align: left;
+  line-height: 1.15;
+  transition: transform 90ms ease-out;
+}
+.phase-parked .drive-key:enabled:not(:active) .key-face {
+  animation: key-idle 3.6s ease-in-out infinite;
 }
 .drive-key:disabled {
   cursor: progress;
 }
-.drive-key:active .key-face {
-  animation: none;
-  transform: translateY(0.45rem) perspective(16rem) rotateX(5deg);
+.drive-key:active::before,
+.phase-race .drive-key::before {
+  transform: scaleY(0.88);
+}
+.drive-key:active .key-face,
+.phase-race .key-face {
+  transform: translateY(0.58rem);
 }
 @keyframes key-idle {
   0%,
-  65%,
+  78%,
   100% {
-    transform: perspective(16rem) rotateX(12deg);
+    transform: translateY(0);
   }
-  78% {
-    transform: translateY(0.18rem) perspective(16rem) rotateX(8deg);
+  88% {
+    transform: translateY(0.12rem);
   }
 }
 .drive-film {
@@ -274,7 +280,12 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .key-face {
+  .phase-parked .drive-key:enabled:not(:active) .key-face {
     animation: none;
+  }
+  .drive-controls,
+  .drive-key::before,
+  .key-face {
+    transition: none;
   }
 }

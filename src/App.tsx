@@ -151,30 +151,15 @@ function App() {
       >
         {muted ? <VolumeX /> : <Volume2 />}
       </button>
-      {phase === 'parked' && (
-        <div className="drive-controls">
-          <button className="drive-key" data-drive-action disabled={!ready} onClick={drive}>
-            <span className="key-face">
-              {ready ? 'Press space to drive' : 'Loading drive…'}
-              <span className="key-groove" aria-hidden="true" />
-            </span>
-          </button>
-        </div>
-      )}
+      <div className="drive-controls" inert={phase !== 'parked' && phase !== 'sign'}>
+        <button className="drive-key" data-drive-action disabled={!ready} onClick={drive}>
+          <span className="key-face">{ready ? 'Press space' : 'Loading drive…'}</span>
+        </button>
+      </div>
       {phase === 'sign' && (
-        <>
-          <div className="sr-only" role="status">
-            {stops[j.chapter].city}. {stops[j.chapter].title}. {stops[j.chapter].story}
-          </div>
-          <div className="drive-controls">
-            <button className="drive-key boost" data-drive-action onClick={drive}>
-              <span className="key-face">
-                Space to boost
-                <span className="key-groove" aria-hidden="true" />
-              </span>
-            </button>
-          </div>
-        </>
+        <div className="sr-only" role="status">
+          {stops[j.chapter].city}. {stops[j.chapter].title}. {stops[j.chapter].story}
+        </div>
       )}
       {phase === 'contact' && (
         <div className="drive-bubble" role="status">
