@@ -2,6 +2,8 @@ import { brakeSeconds, marks, stoppedDistance, windowSeconds, type Journey } fro
 
 const frameSeconds = 1 / 15 // Picture Everyday is encoded at 15 fps.
 const openingBoost = 0.25
+const londonChapter = 2
+const londonLead = 6 * frameSeconds // Land on the evening street portrait.
 
 export function syncFilm(video: HTMLVideoElement, journey: Journey) {
   if (document.hidden || journey.phase === 'parked') {
@@ -28,10 +30,20 @@ export function syncFilm(video: HTMLVideoElement, journey: Journey) {
     target *= 1 + openingBoost
     rate *= 1 + openingBoost
   } else if (journey.distance < marks[2]) {
-    // Ease the opening lead back to zero by London so the later stops keep their timing.
+    // Ease the opening boost back to zero by London.
     const taper = (marks[0] * openingBoost) / (marks[2] - marks[0])
     target += (marks[2] - journey.distance) * taper * secondsPerUnit
     rate *= 1 - taper
+  }
+  if (journey.phase === 'race') {
+    // Blend between the cues from the actual departure point, even if Space cut a sign short.
+    const from = journey.chapter === londonChapter + 1 ? londonLead : 0
+    const to = journey.chapter === londonChapter ? londonLead : 0
+    const leadPerUnit = (to - from) / (marks[journey.chapter] - journey.origin)
+    target += from + (journey.distance - journey.origin) * leadPerUnit
+    rate += journey.speed * leadPerUnit
+  } else if (journey.phase === 'sign' && journey.chapter === londonChapter) {
+    target += londonLead
   }
   if (journey.phase === 'brake' || journey.phase === 'window') {
     target += closingRate * (journey.time + (journey.phase === 'window' ? brakeSeconds : 0))
