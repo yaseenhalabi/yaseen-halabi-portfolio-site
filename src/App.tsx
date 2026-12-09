@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Volume2, VolumeX } from 'lucide-react'
 import { Journey, stops } from './drive/journey'
 import { DriveAudio } from './drive/audio'
+import { syncFilm } from './drive/film'
 import './drive.css'
 
 function Timeline() {
@@ -69,10 +70,7 @@ function App() {
           j,
           () => {
             sound.update(j)
-            if (video.current) {
-              const rate = Math.min(4, 0.25 + j.speed / 48)
-              if (Math.abs(video.current.playbackRate - rate) > 0.025) video.current.playbackRate = rate
-            }
+            if (video.current) syncFilm(video.current, j)
           },
           fail,
         )
@@ -81,9 +79,7 @@ function App() {
       .catch(fail)
     function visibility() {
       sound.visibility(document.hidden)
-      if (j.phase === 'parked') return
-      if (document.hidden) video.current?.pause()
-      else void video.current?.play().catch(() => {})
+      if (video.current) syncFilm(video.current, j)
     }
     document.addEventListener('visibilitychange', visibility)
     return () => {
@@ -145,7 +141,7 @@ function App() {
         aria-label="Picture Everyday"
         muted
         playsInline
-        loop
+        onLoadedMetadata={(e) => syncFilm(e.currentTarget, j)}
         preload="none"
         hidden={!started}
       />

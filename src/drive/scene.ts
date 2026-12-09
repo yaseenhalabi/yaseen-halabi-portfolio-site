@@ -3,7 +3,7 @@ import { loadReflection } from './reflections'
 import { createCar } from './car'
 export { loadCarBody } from './car'
 import { canvasMap } from './geometry'
-import { lenses, marks, type Journey } from './journey'
+import { brakeSeconds, lenses, marks, type Journey } from './journey'
 import { createWorld, terrain } from './world'
 
 export function mountDrive(
@@ -286,7 +286,7 @@ export function mountDrive(
       lens = narrow ? 49 : 39
       snap = 5.4
     } else if (phase === 'brake') {
-      const t = T.MathUtils.smoothstep(time, 0, 2.1)
+      const t = T.MathUtils.smoothstep(time, 0, brakeSeconds)
       pos.set(T.MathUtils.lerp(-0.48, -4, t), 1.8, T.MathUtils.lerp(5.3, 3.85, t))
       nextTarget.set(0, 1.0, -1.1)
       lens = 100 - 50 * t
@@ -333,7 +333,7 @@ export function mountDrive(
         frameTime = frameCount = 0
       }
     }
-    // The final portrait is stationary. Music and the DOM video have their own clocks.
+    // The final portrait and film frame are stationary. Music has its own clock.
     if (phase !== 'contact' || time < 1) schedule()
   }
   function visibility() {

@@ -29,6 +29,11 @@ export const stops = [
 ]
 const driveSeconds = 3.5
 export const marks = [36, 95, 189, 338, 560, 890]
+export const brakeSeconds = 2.1
+export const windowSeconds = 3.6
+const brakingSpeed = 155
+const brakingDistance = (brakingSpeed * brakeSeconds) / 4
+export const stoppedDistance = marks[marks.length - 1] + brakingDistance
 export const lenses = [52, 60, 70, 80, 90, 100]
 export type Phase = 'parked' | 'race' | 'sign' | 'brake' | 'window' | 'contact'
 export class Journey {
@@ -71,10 +76,10 @@ export class Journey {
       this.distance = this.origin + this.speed * Math.min(this.time, 10)
       if (this.time >= 10) this.press()
     } else if (this.phase === 'brake') {
-      const t = Math.min(this.time / 2.1, 1)
-      this.speed = 155 * (1 - t) ** 3
-      this.distance = this.origin + ((155 * 2.1) / 4) * (1 - (1 - t) ** 4)
+      const t = Math.min(this.time / brakeSeconds, 1)
+      this.speed = brakingSpeed * (1 - t) ** 3
+      this.distance = this.origin + brakingDistance * (1 - (1 - t) ** 4)
       if (t === 1) this.enter('window')
-    } else if (this.phase === 'window' && this.time >= 3.6) this.enter('contact')
+    } else if (this.phase === 'window' && this.time >= windowSeconds) this.enter('contact')
   }
 }
