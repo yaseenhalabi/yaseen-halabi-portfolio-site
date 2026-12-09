@@ -8,7 +8,7 @@ import faceData from './driver-face.json'
 
 export async function loadCarBody() {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  const { scene } = await loader.loadAsync('/drive/coupe.glb')
+  const { scene } = await loader.loadAsync('/drive/camry-hybrid-2016.glb')
   return scene
 }
 
@@ -16,8 +16,8 @@ export function createCar(body: T.Group) {
   const car = new T.Group()
   car.add(body)
   const wheels = body.children.filter((part) => part.name.startsWith('Wheel'))
-  const pane = body.getObjectByName('DriverGlass')!
-  const paneRest = pane.position.clone()
+  const pane = body.getObjectByName('DriverGlass') as T.Mesh
+  const tailpipe = new T.Vector3(0.615, 0.215, 2.308)
   const skin = solid(0xc98e73, 0.87),
     cloth = solid(0x244959, 0.91)
   let tailLights: T.MeshStandardMaterial | undefined
@@ -44,28 +44,22 @@ export function createCar(body: T.Group) {
   const plateMat = new T.MeshStandardMaterial({ map: plate, roughness: 0.46 })
   const exhaust = solid(0xb9c3c8, 0.24, 0.8),
     bore = solid(0x141c22)
-  const plateMount = piece(car, new RoundedBoxGeometry(0.54, 0.211, 0.048, 3, 0.021), bore, 0, 0.602, 1.94)
-  plateMount.rotation.x = -0.15
-  const registration = piece(car, new T.PlaneGeometry(0.495, 0.174), plateMat, 0, 0.603, 1.968)
-  registration.rotation.x = -0.15
-  for (const x of [-0.217, 0.217])
-    for (const y of [-0.062, 0.062]) piece(registration, sphere, exhaust, x, y, 0.001, 0.008, 0.008, 0.004)
-  const fins = new RoundedBoxGeometry(0.021, 0.115, 0.34, 2, 0.008)
-  for (const x of [-0.38, -0.19, 0, 0.19, 0.38]) piece(car, fins, bore, x, 0.195, 1.81)
-  for (const side of [-1, 1]) {
-    const tip = piece(
-      car,
-      new T.CylinderGeometry(0.076, 0.071, 0.18, 24, 1, true),
-      exhaust,
-      side * 0.56,
-      0.275,
-      1.89,
-    )
-    tip.rotation.x = Math.PI / 2
-    piece(car, new T.TorusGeometry(0.072, 0.006, 8, 36), exhaust, side * 0.56, 0.275, 1.982)
-    const inner = piece(car, new T.CircleGeometry(0.069, 24), bore, side * 0.56, 0.275, 1.95)
-    inner.scale.y = 0.96
-  }
+  const plateMount = piece(car, new RoundedBoxGeometry(0.348, 0.179, 0.023, 2, 0.009), bore, 0, 0.697, 2.363)
+  plateMount.rotation.x = -0.08
+  const registration = piece(plateMount, new T.PlaneGeometry(0.327, 0.159), plateMat, 0, 0, 0.013)
+  for (const x of [-0.14, 0.14])
+    for (const y of [-0.061, 0.061]) piece(registration, sphere, exhaust, x, y, 0.001, 0.004, 0.004, 0.002)
+  const tip = piece(
+    car,
+    new T.CylinderGeometry(0.043, 0.043, 0.17, 28, 1, true),
+    exhaust,
+    tailpipe.x,
+    tailpipe.y,
+    tailpipe.z - 0.085,
+  )
+  tip.rotation.x = Math.PI / 2
+  piece(car, new T.TorusGeometry(0.042, 0.003, 8, 36), exhaust, tailpipe.x, tailpipe.y, tailpipe.z)
+  piece(car, new T.CircleGeometry(0.039, 28), bore, tailpipe.x, tailpipe.y, tailpipe.z - 0.024)
   const driver = new T.Group()
   car.add(driver)
   const torso = piece(driver, sphere, cloth, 0, -0.208, 0.025, 0.194, 0.223, 0.12)
@@ -135,27 +129,25 @@ export function createCar(body: T.Group) {
     c.fillRect(0, 0, 32, 128)
   })
   const flames: T.Mesh[] = []
-  for (const side of [-1, 1]) {
-    for (let layer = 0; layer < 2; layer++) {
-      const flameMat = new T.MeshBasicMaterial({
-        map: plumeMap,
-        color: layer ? 0xbcefff : 0xffa157,
-        transparent: true,
-        opacity: layer ? 0.86 : 0.48,
-        depthWrite: false,
-        blending: T.AdditiveBlending,
-      })
-      const flame = piece(
-        car,
-        new T.ConeGeometry(layer ? 0.047 : 0.083, 1, 16),
-        flameMat,
-        side * 0.56,
-        0.275,
-        2.005,
-      )
-      flame.rotation.x = Math.PI / 2
-      flames.push(flame)
-    }
+  for (let layer = 0; layer < 2; layer++) {
+    const flameMat = new T.MeshBasicMaterial({
+      map: plumeMap,
+      color: layer ? 0xbcefff : 0xffa157,
+      transparent: true,
+      opacity: layer ? 0.86 : 0.48,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    })
+    const flame = piece(
+      car,
+      new T.ConeGeometry(layer ? 0.027 : 0.047, 1, 16),
+      flameMat,
+      tailpipe.x,
+      tailpipe.y,
+      tailpipe.z,
+    )
+    flame.rotation.x = Math.PI / 2
+    flames.push(flame)
   }
   const smokeTex = canvasMap(64, 64, (c) => {
     const g = c.createRadialGradient(32, 32, 0, 32, 32, 32)
@@ -181,17 +173,17 @@ export function createCar(body: T.Group) {
     const loadTransfer = T.MathUtils.clamp(acceleration * 0.00036, -0.032, 0.022)
     car.rotation.x = T.MathUtils.damp(car.rotation.x, loadTransfer, 5.7, dt)
     car.position.y = Math.min(1, j.speed / 22) * 0.006 * Math.sin(j.distance * 2.4)
-    wheels.forEach((w) => (w.rotation.x -= (dt * j.speed) / 0.384))
+    wheels.forEach((w) => (w.rotation.x -= (dt * j.speed) / 0.332))
     const ending =
       j.phase === 'contact' ? 1 : j.phase === 'window' ? T.MathUtils.smoothstep(j.time, 0.5, 3.1) : 0
-    driver.position.set(-0.455 - ending * 0.38, 1.01 + ending * 0.115, -0.22 + ending * 0.15)
+    driver.position.set(-0.455 - ending * 0.262, 1.01 + ending * 0.115, -0.22 + ending * 0.15)
     driver.rotation.z = ending * 0.37
     head.position.set(-ending * 0.077, 0.027, 0)
     head.rotation.y = -Math.PI + ending * 1.29
     head.rotation.x = -ending * 0.16
-    shoulder.set(-0.595 - ending * 0.312, 0.94 + ending * 0.135, -0.19 + ending * 0.14)
-    elbow.set(-0.68 - ending * 0.4, 0.78 + ending * 0.195, -0.28 + ending * 0.16)
-    wrist.set(-0.5 - ending * 0.6, 0.8 + ending * 0.153, -0.57 + ending * 0.22)
+    shoulder.set(-0.595 - ending * 0.212, 0.94 + ending * 0.135, -0.19 + ending * 0.14)
+    elbow.set(-0.68 - ending * 0.3, 0.78 + ending * 0.195, -0.28 + ending * 0.16)
+    wrist.set(-0.5 - ending * 0.52, 0.8 + ending * 0.153, -0.57 + ending * 0.22)
     limb(upperArm, upper, shoulder, elbow)
     limb(forearm, lowerArm, elbow, wrist)
     joint.position.copy(elbow)
@@ -199,24 +191,22 @@ export function createCar(body: T.Group) {
     hand.rotation.x = -0.25
     const open =
       j.phase === 'contact' ? 1 : j.phase === 'window' ? T.MathUtils.smoothstep(j.time, 0, 1.25) : 0
-    pane.position.copy(paneRest)
-    pane.position.y -= open * 0.46
-    pane.position.x -= open * 0.14
+    pane.morphTargetInfluences![0] = open
     pane.visible = open < 0.995
     if (tailLights) tailLights.emissiveIntensity = j.phase === 'brake' ? 4.2 : 1.15
     flames.forEach((f, i) => {
       const length = (0.14 + j.chapter * 0.23) * (i % 2 ? 0.63 : 1) * (1 + 0.13 * Math.sin(clock * 43 + i))
       f.visible = j.phase === 'race' && j.chapter > 0
       f.scale.y = length
-      f.position.z = 1.98 + length / 2
+      f.position.z = tailpipe.z + length / 2
     })
     smoke.visible = j.phase !== 'parked'
     for (let i = 0; i < 14; i++) {
       const p = (clock * 0.92 + i / 14) % 1
       dummy.position.set(
-        (i % 2 ? -0.56 : 0.56) + 0.06 * Math.sin(i + p * 3),
-        0.275 + p * p * 0.29,
-        1.98 + p * (0.75 + Math.min(1, j.speed / 40)),
+        tailpipe.x + 0.06 * Math.sin(i + p * 3),
+        tailpipe.y + p * p * 0.29,
+        tailpipe.z + p * (0.75 + Math.min(1, j.speed / 40)),
       )
       dummy.scale.setScalar(0.07 + p * 0.14)
       dummy.scale.z *= 0.55

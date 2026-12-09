@@ -152,7 +152,7 @@ export function mountDrive(
     opacity: 0.46,
     depthWrite: false,
   })
-  const skidMarks = [-0.9, 0.9].map((x) => {
+  const skidMarks = [-0.793, 0.793].map((x) => {
     const mesh = new T.Mesh(new T.PlaneGeometry(0.17, 1), rubber)
     mesh.position.x = x
     mesh.rotation.x = -Math.PI / 2
@@ -204,7 +204,7 @@ export function mountDrive(
       mark.visible = length > 0
       mark.scale.y = length
       mark.position.y = 0.017
-      mark.position.z = 1.32 + length / 2
+      mark.position.z = 1.388 + length / 2
     }
     const { london, dusk, coast, white, district } = world.update(distance, clock)
     world.world.position.set(0, -terrain(distance), distance)
