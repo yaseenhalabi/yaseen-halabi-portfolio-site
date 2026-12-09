@@ -173,7 +173,7 @@ export function mountDrive(
     sun.intensity = 2.05 - 0.92 * dusk
     let lens = lenses[chapter],
       snap = 4.4
-    if (phase === 'parked' || phase === 'sound') {
+    if (phase === 'parked') {
       const orbit = 0.075 * Math.sin(clock * 0.16)
       pos.set(narrow ? -1.15 : -2.0 + orbit, narrow ? 2.05 : 1.6, narrow ? 8.85 : 6.2)
       nextTarget.set(0, narrow ? 1.04 : 1.05, -1.05)

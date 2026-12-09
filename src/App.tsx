@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { Volume2, VolumeX, CornerDownLeft } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Volume2, VolumeX } from 'lucide-react'
 import { Journey, stops } from './drive/journey'
 import { DriveAudio } from './drive/audio'
 import './App.css'
@@ -28,17 +28,15 @@ function Timeline() {
 
 function App() {
   const host = useRef<HTMLDivElement>(null),
-    video = useRef<HTMLVideoElement>(null),
-    prompt = useRef<HTMLDialogElement>(null)
-  const audio = useRef<DriveAudio | null>(null),
-    startButton = useRef<HTMLButtonElement>(null)
+    video = useRef<HTMLVideoElement>(null)
+  const audio = useRef<DriveAudio | null>(null)
   const [, refresh] = useState(0),
     [j] = useState(() => new Journey(() => refresh((n) => n + 1)))
   const [ready, setReady] = useState(false),
-    [muted, setMuted] = useState(true)
+    [muted, setMuted] = useState(false)
   const [fallback, setFallback] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const phase = j.phase,
-    started = phase !== 'parked' && phase !== 'sound'
+    started = phase !== 'parked'
   useEffect(() => {
     const pref = matchMedia('(prefers-reduced-motion: reduce)')
     const change = () => {
@@ -76,7 +74,7 @@ function App() {
       .catch(fail)
     function visibility() {
       sound.visibility(document.hidden)
-      if (j.phase === 'parked' || j.phase === 'sound') return
+      if (j.phase === 'parked') return
       if (document.hidden) video.current?.pause()
       else void video.current?.play().catch(() => {})
     }
@@ -89,10 +87,21 @@ function App() {
       document.removeEventListener('visibilitychange', visibility)
     }
   }, [j, fallback])
+  const drive = useCallback(() => {
+    if (j.phase === 'parked') {
+      void audio.current?.start(!muted).catch(() => setMuted(true))
+      if (video.current) {
+        video.current.playbackRate = 0.25
+        void video.current.play().catch(() => {})
+      }
+      host.current?.focus({ preventScroll: true })
+    }
+    j.press()
+  }, [j, muted])
   useEffect(() => {
     if (!ready || fallback) return
     function key(e: KeyboardEvent) {
-      if (e.code !== 'Space' || e.altKey || e.ctrlKey || e.metaKey || j.phase === 'sound') return
+      if (e.code !== 'Space' || e.altKey || e.ctrlKey || e.metaKey) return
       // Preserve native activation of secondary controls when they have focus.
       if (
         e.target instanceof HTMLElement &&
@@ -101,26 +110,11 @@ function App() {
       )
         return
       e.preventDefault()
-      if (!e.repeat) j.press()
+      if (!e.repeat) drive()
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [j, ready, fallback])
-  useEffect(() => {
-    if (phase === 'sound') prompt.current?.showModal()
-    else if (prompt.current?.open) prompt.current.close()
-  }, [phase])
-  function start(enabled: boolean) {
-    if (j.phase !== 'sound') return
-    setMuted(!enabled)
-    void audio.current?.start(enabled).catch(() => setMuted(true))
-    if (video.current) {
-      video.current.playbackRate = 0.25
-      void video.current.play().catch(() => {})
-    }
-    j.start()
-    host.current?.focus({ preventScroll: true })
-  }
+  }, [drive, ready, fallback])
   if (fallback) return <Timeline />
   return (
     <main className={'drive ' + (started ? 'is-driving' : 'is-parked') + ' phase-' + phase}>
@@ -145,31 +139,25 @@ function App() {
         preload="metadata"
         hidden={!started}
       />
-      {started && (
-        <button
-          className="drive-audio"
-          aria-label={muted ? 'Turn sound on' : 'Mute sound'}
-          aria-pressed={!muted}
-          onClick={() => {
-            void audio.current?.setMuted(!muted).catch(() => setMuted(true))
-            setMuted(!muted)
-            host.current?.focus({ preventScroll: true })
-          }}
-        >
-          {muted ? <VolumeX /> : <Volume2 />}
-        </button>
-      )}
+      <button
+        className="drive-audio"
+        aria-label={muted ? 'Turn sound on' : 'Mute sound'}
+        aria-pressed={!muted}
+        onClick={() => {
+          if (started) void audio.current?.setMuted(!muted).catch(() => setMuted(true))
+          setMuted(!muted)
+          host.current?.focus({ preventScroll: true })
+        }}
+      >
+        {muted ? <VolumeX /> : <Volume2 />}
+      </button>
       {phase === 'parked' && (
         <div className="drive-controls">
-          <button
-            className="drive-key"
-            ref={startButton}
-            data-drive-action
-            disabled={!ready}
-            onClick={() => j.press()}
-          >
-            {ready ? 'Press Space' : 'Loading drive…'}
-            <span className="key-groove" aria-hidden="true" />
+          <button className="drive-key" data-drive-action disabled={!ready} onClick={drive}>
+            <span className="key-face">
+              {ready ? 'Press space to drive' : 'Loading drive…'}
+              <span className="key-groove" aria-hidden="true" />
+            </span>
           </button>
         </div>
       )}
@@ -179,9 +167,11 @@ function App() {
             {stops[j.chapter].city}. {stops[j.chapter].title}. {stops[j.chapter].story}
           </div>
           <div className="drive-controls">
-            <button className="drive-key boost" data-drive-action onClick={() => j.press()}>
-              Space to boost
-              <span className="key-groove" aria-hidden="true" />
+            <button className="drive-key boost" data-drive-action onClick={drive}>
+              <span className="key-face">
+                Space to boost
+                <span className="key-groove" aria-hidden="true" />
+              </span>
             </button>
           </div>
         </>
@@ -191,26 +181,6 @@ function App() {
           Contact me at <a href="mailto:yaseenhalabi@gmail.com">yaseenhalabi@gmail.com</a>.
         </div>
       )}
-      <dialog
-        ref={prompt}
-        className="drive-dialog"
-        aria-labelledby="sound-title"
-        onCancel={(e) => {
-          e.preventDefault()
-          j.enter('parked')
-          requestAnimationFrame(() => startButton.current?.focus())
-        }}
-      >
-        <Volume2 aria-hidden="true" />
-        <h2 id="sound-title">Drive with sound?</h2>
-        <p>Hear the engine and the soundtrack.</p>
-        <button className="sound-primary" onClick={() => start(true)} autoFocus>
-          Turn on audio <CornerDownLeft size={18} />
-        </button>
-        <button className="sound-secondary" onClick={() => start(false)}>
-          Drive muted
-        </button>
-      </dialog>
     </main>
   )
 }

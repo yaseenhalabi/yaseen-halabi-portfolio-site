@@ -331,7 +331,7 @@ export function createCar() {
       f.scale.y = length
       f.position.z = 2.25 + length / 2
     })
-    smoke.visible = j.phase !== 'parked' && j.phase !== 'sound'
+    smoke.visible = j.phase !== 'parked'
     for (let i = 0; i < 14; i++) {
       const p = (clock * 0.92 + i / 14) % 1
       dummy.position.set(

@@ -66,7 +66,6 @@ body {
   pointer-events: none;
 }
 .drive-heading h1,
-.drive-dialog h2,
 .drive-history h1,
 .drive-history h2 {
   font-family: var(--drive-title);
@@ -110,48 +109,56 @@ body {
 }
 .drive-key {
   position: relative;
-  display: grid;
-  place-items: center;
-  gap: 0.42rem;
-  padding: 0.78rem 2.6rem 0.6rem;
-  border: 1px solid var(--drive-paper);
-  background: linear-gradient(120deg, var(--drive-key) 12%, var(--drive-flare) 96%);
-  color: var(--drive-ink);
-  border-radius: 0.65rem;
+  width: min(22rem, calc(100% - 3rem));
+  padding: 0 0 0.64rem;
+  border-radius: 0.85rem;
+  background: linear-gradient(to bottom, var(--drive-flare), var(--drive-key-edge));
   box-shadow:
-    0 5px 0 var(--drive-key-edge),
-    0 9px 22px var(--drive-shadow);
+    0 2px 0 var(--drive-coal),
+    0 8px 14px var(--drive-shadow);
+  color: var(--drive-ink);
   font-size: 1.16rem;
   font-weight: 700;
+}
+.key-face {
+  display: grid;
+  place-items: center;
+  gap: 0.36rem;
+  padding: 0.72rem 1rem 0.52rem;
+  margin-inline: 0.25rem;
+  border: 1px solid var(--drive-paper);
+  border-radius: 0.65rem;
+  background: linear-gradient(155deg, var(--drive-key) 40%, var(--drive-flare));
+  transform: perspective(16rem) rotateX(12deg);
+  transform-origin: center bottom;
   animation: key-idle 2.8s ease-in-out infinite;
 }
 .key-groove {
-  display: block;
-  width: 2.85rem;
-  height: 0.28rem;
+  width: 42%;
+  height: 0.24rem;
   border: 1.5px solid currentColor;
   border-top: 0;
-  border-radius: 0 0 2px 2px;
+  border-radius: 0 0 3px 3px;
 }
 .drive-key.boost {
+  width: min(16rem, calc(100% - 3rem));
   font-size: 1rem;
-  padding: 0.63rem 1.65rem 0.5rem;
 }
 .drive-key:disabled {
   cursor: progress;
-  animation: none;
 }
-.drive-key:active {
-  transform: translateY(3px);
+.drive-key:active .key-face {
+  animation: none;
+  transform: translateY(0.45rem) perspective(16rem) rotateX(5deg);
 }
 @keyframes key-idle {
   0%,
   65%,
   100% {
-    transform: translateY(0);
+    transform: perspective(16rem) rotateX(12deg);
   }
   78% {
-    transform: translateY(-4px);
+    transform: translateY(0.18rem) perspective(16rem) rotateX(8deg);
   }
 }
 .drive-film {
@@ -189,54 +196,11 @@ body {
   outline-offset: 4px;
 }
 .drive-history a:focus-visible,
-.drive-bubble a:focus-visible,
-.drive-dialog button:focus-visible {
+.drive-bubble a:focus-visible {
   outline-color: var(--drive-green);
 }
 .drive button:hover {
   filter: brightness(1.08);
-}
-.drive-dialog {
-  position: fixed;
-  margin: auto;
-  width: min(23rem, calc(100% - 2rem));
-  border-radius: 1rem;
-  padding: 2rem;
-  text-align: center;
-  background: var(--drive-paper);
-  color: var(--drive-ink);
-  box-shadow: 0 12px 60px var(--drive-shadow);
-}
-.drive-dialog::backdrop {
-  background: var(--drive-scrim);
-}
-.drive-dialog > svg {
-  margin: 0 auto 1rem;
-}
-.drive-dialog h2 {
-  font-size: 2.9rem;
-}
-.drive-dialog p {
-  margin: 0.7rem 0 1.65rem;
-}
-.sound-primary,
-.sound-secondary {
-  width: 100%;
-  min-height: 44px;
-  border-radius: 0.4rem;
-}
-.sound-primary {
-  background: var(--drive-green);
-  color: var(--drive-paper);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.7rem;
-}
-.sound-secondary {
-  margin-top: 0.3rem;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
 }
 .drive-bubble {
   position: absolute;
@@ -290,6 +254,9 @@ body {
   margin-block: 0.25rem 0.65rem;
 }
 @media (max-width: 600px) {
+  .is-parked .drive-heading {
+    top: max(3.8rem, env(safe-area-inset-top));
+  }
   .drive-film {
     left: 0.8rem;
     top: 0.9rem;
@@ -307,7 +274,7 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .drive-key {
+  .key-face {
     animation: none;
   }
 }

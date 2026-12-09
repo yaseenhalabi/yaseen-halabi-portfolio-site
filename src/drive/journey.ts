@@ -29,7 +29,7 @@ export const stops = [
 ]
 export const marks = [36, 95, 189, 338, 560, 890]
 export const lenses = [52, 60, 70, 80, 90, 100]
-export type Phase = 'parked' | 'sound' | 'race' | 'sign' | 'brake' | 'window' | 'contact'
+export type Phase = 'parked' | 'race' | 'sign' | 'brake' | 'window' | 'contact'
 export class Journey {
   phase: Phase = 'parked'
   chapter = 0
@@ -48,14 +48,11 @@ export class Journey {
     this.onChange()
   }
   press() {
-    if (this.phase === 'parked') this.enter('sound')
+    if (this.phase === 'parked') this.enter('race')
     else if (this.phase === 'sign') {
       this.chapter++
       this.enter('race')
     }
-  }
-  start() {
-    if (this.phase === 'sound') this.enter('race')
   }
   tick(dt: number) {
     this.time += dt
