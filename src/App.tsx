@@ -110,6 +110,7 @@ function App() {
   useEffect(() => {
     if (fallback) return
     function key(e: KeyboardEvent) {
+      if (document.getElementById('drive-loading')) return
       if (e.code !== 'Space' || e.altKey || e.ctrlKey || e.metaKey) return
       // Preserve native activation of secondary controls when they have focus.
       if (
@@ -161,8 +162,8 @@ function App() {
         {muted ? <VolumeX /> : <Volume2 />}
       </button>
       <div className="drive-controls" inert={phase !== 'parked' && phase !== 'sign'}>
-        <button className="drive-key" data-drive-action onClick={drive}>
-          <span className="key-face">Press space</span>
+        <button className="drive-prompt" data-drive-action onClick={drive}>
+          [Press Space]
         </button>
       </div>
       {phase === 'sign' && (

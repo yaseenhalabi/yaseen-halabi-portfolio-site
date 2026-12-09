@@ -4,8 +4,6 @@
   --drive-paper: #fff9e9;
   --drive-ink: #1b241e;
   --drive-green: #164844;
-  --drive-key: #a9dc88;
-  --drive-key-edge: #629c59;
   --drive-focus: #ffd57b;
   --drive-shadow: rgb(18 29 30 / 45%);
   --drive-scrim: rgb(13 28 28 / 62%);
@@ -112,59 +110,26 @@ body {
   cursor: pointer;
   font-family: var(--drive-body);
 }
-.drive-key {
-  position: relative;
-  width: min(22rem, calc(100% - 3rem));
-  height: 4.65rem;
-  border-radius: 1.05rem;
-  background: var(--drive-empty);
-  color: var(--drive-ink);
-  font-size: 1.16rem;
-  font-weight: 700;
+.drive-prompt {
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--drive-paper);
+  font-size: 0.875rem;
+  text-shadow: 0 1px 3px #000;
 }
-.drive-key::before {
-  content: '';
-  position: absolute;
-  inset: 0.27rem 0 0;
-  border: 1.5px solid currentColor;
-  border-radius: inherit;
-  background: var(--drive-key-edge);
-  transform-origin: bottom;
-  transition: transform 90ms ease-out;
+.drive-prompt:disabled {
+  visibility: hidden;
 }
-.key-face {
-  position: absolute;
-  inset: 0 0.35rem 0.78rem;
-  padding: 0.45rem 0.8rem;
-  border: 1.5px solid currentColor;
-  border-radius: 0.9rem;
-  background: var(--drive-key);
-  text-align: left;
-  line-height: 1.15;
-  transition: transform 90ms ease-out;
-}
-.phase-parked .drive-key:enabled:not(:active) .key-face {
-  animation: key-idle 3.6s ease-in-out infinite;
-}
-.drive-key:disabled {
-  cursor: progress;
-}
-.drive-key:active::before,
-.phase-race .drive-key::before {
-  transform: scaleY(0.88);
-}
-.drive-key:active .key-face,
-.phase-race .key-face {
-  transform: translateY(0.58rem);
-}
-@keyframes key-idle {
-  0%,
-  78%,
-  100% {
-    transform: translateY(0);
+@media (prefers-reduced-motion: no-preference) {
+  .drive-prompt:enabled:not(:focus-visible) {
+    animation: prompt-blink 1.6s step-end infinite;
   }
-  88% {
-    transform: translateY(0.12rem);
+}
+@keyframes prompt-blink {
+  75% {
+    opacity: 0;
   }
 }
 .drive-film {
@@ -287,12 +252,7 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .phase-parked .drive-key:enabled:not(:active) .key-face {
-    animation: none;
-  }
-  .drive-controls,
-  .drive-key::before,
-  .key-face {
+  .drive-controls {
     transition: none;
   }
 }

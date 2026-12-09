@@ -32,7 +32,58 @@
     <title>Yaseen Halabi [portfolio]</title>
   </head>
   <body>
+    <style>
+      #drive-loading:not([hidden]) {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        background: #000;
+      }
+      .loading-track {
+        width: min(180px, 48vw);
+        height: 4px;
+        overflow: hidden;
+        border-radius: 2px;
+        background: rgb(255 255 255 / 30%);
+      }
+      .loading-track::after {
+        content: "";
+        display: block;
+        height: 100%;
+        background: white;
+        transform-origin: left;
+        animation: fill-loading-bar 1.5s linear both;
+      }
+      @keyframes fill-loading-bar {
+        from { transform: scaleX(0); }
+        to { transform: scaleX(1); }
+      }
+    </style>
+    <div id="drive-loading" role="status" aria-label="Loading drive" hidden>
+      <div class="loading-track"></div>
+    </div>
     <div id="root"></div>
+    <script>
+      const loader = document.getElementById('drive-loading')
+      if (location.pathname === '/' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const root = document.getElementById('root')
+        root.inert = true
+        loader.hidden = false
+        const mounted = new MutationObserver(finishLoading)
+        function finishLoading() {
+          mounted.disconnect()
+          loader.remove()
+          root.inert = false
+        }
+        mounted.observe(root, { childList: true })
+        loader.addEventListener('animationend', finishLoading, { once: true })
+      } else {
+        loader.remove()
+      }
+    </script>
     <noscript><main><h1>Yaseen Halabi</h1><p>Product Engineer</p><ol>
       <li>I came to Champaign to study computer science at UIUC.</li>
       <li>In Chicago, I joined Pathlit as a founding engineer during freshman year.</li>
