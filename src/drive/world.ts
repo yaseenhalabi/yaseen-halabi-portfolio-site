@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { box, canvasMap, seeded, solid, sphere } from './geometry'
 import { District } from './district'
+import { createPedestrians } from './pedestrians'
+import { createStreetFurniture } from './street-furniture'
 import { addFieldFlowers, addRidge, paving, riverWater } from './landscape'
 import { marks, stops } from './journey'
 
@@ -13,6 +15,13 @@ const terrain = (s: number) =>
     ? 0
     : 3.9 * Math.sin(((s - 425) / 285) * Math.PI * 4) * Math.sin(((s - 425) / 285) * Math.PI) ** 2
 export { terrain }
+
+// Sample the same five-meter chords used by the road mesh, including on SF hills.
+function streetLevel(s: number) {
+  const start = Math.floor(s / 5) * 5
+  return T.MathUtils.lerp(terrain(start), terrain(start + 5), (s - start) / 5)
+}
+const sidewalkLevel = (s: number) => streetLevel(s) + 0.09
 
 function makeCorn(distant = false) {
   const positions: number[] = [],
@@ -209,7 +218,7 @@ export function createWorld(initialNarrow: boolean) {
     districts: T.Group[] = []
   const boundaries = [20, 64, 132, 254, 421, 700, 1100]
   const chicagoStart = boundaries[1]
-  const farmEnd = chicagoStart - 5
+  const farmEnd = boundaries[0]
   const timber = solid(0x756347),
     copper = solid(0x9d573a, 0.52, 0.35),
     iron = solid(0x26444d, 0.52, 0.45),
@@ -315,21 +324,34 @@ export function createWorld(initialNarrow: boolean) {
   const ground = new District()
   for (let s = -50; s < 1110; s += 5) {
     const y = terrain(s),
-      y2 = terrain(s + 5)
-    const waterfront = (s >= 80 && s < 110) || (s >= 130 && s < 255) || (s >= 540 && s < 585)
-    const surface = s + 5 > chicagoStart && s < boundaries[3] ? cityGround : grass
-    for (const [mat, w, x, dy] of [
-      [surface, waterfront ? 156.4 : 300, waterfront ? -71.8 : 0, -0.13],
-      [gravel, 5.75, 0, -0.068],
-      [asphalt, 4.55, 0, 0],
-      [line, 0.062, -2.16, 0.011],
-      [line, 0.062, 2.16, 0.011],
-    ] as const) {
+      next = terrain(s + 5)
+    const pitch = Math.atan2(next - y, 5),
+      length = Math.hypot(5, next - y)
+    // Measure the slab at its top surface so pavement, rails and asphalt share every seam.
+    function strip(mat: T.Material, x: number, width: number, top: number, thickness: number) {
       const obj = ground.dummy
-      obj.position.set(x, (y + y2) / 2 + dy - 0.04, -s - 2.5)
-      obj.rotation.set(Math.atan2(y2 - y, 5), 0, 0)
-      obj.scale.set(w, 0.08, Math.hypot(5, y2 - y) + 0.025)
+      obj.rotation.set(pitch, 0, 0)
+      obj.position.set(
+        x,
+        (y + next) / 2 + top - (Math.cos(pitch) * thickness) / 2,
+        -s - 2.5 - (Math.sin(pitch) * thickness) / 2,
+      )
+      obj.scale.set(width, thickness, length + 0.008)
       ground.record(box, mat)
+    }
+    const riverBank = s >= 80 && s < 110 ? 33 : s >= 130 && s < 255 ? 45 : s >= 540 && s < 585 ? 104 : 0
+    const urban = (s + 5 > chicagoStart && s < boundaries[3]) || (s >= 420 && s < 700)
+    const surface = urban ? cityGround : grass
+    if (riverBank) {
+      strip(surface, -71.8, 156.4, -0.13, 0.24)
+      strip(surface, (riverBank + 150) / 2, 150 - riverBank, -0.13, 0.24)
+    } else strip(surface, 0, 300, -0.13, 0.24)
+    strip(gravel, 0, 5.75, -0.068, 0.08)
+    strip(asphalt, 0, 4.55, 0, 0.08)
+    for (const side of [-1, 1]) {
+      strip(s >= boundaries[5] ? whiteTrim : line, side * 2.16, 0.062, 0.006, 0.012)
+      if (s >= boundaries[0]) strip(s >= boundaries[5] ? whiteTrim : sidewalk, side * 4.35, 4.1, 0.09, 0.28)
+      if (s >= 425 && s < 700) strip(slate, side * 0.72, 0.035, 0.005, 0.012)
     }
   }
   world.add(ground.finish())
@@ -381,12 +403,17 @@ export function createWorld(initialNarrow: boolean) {
     width: number,
     height: number,
     baseY: number,
+    visibleWidth = width,
   ) {
     const map = textureLoader.load('/drive/' + file)
     map.colorSpace = T.SRGBColorSpace
     map.anisotropy = 4
+    // Crop distant panoramas at the district edges, preserving the height and
+    // proportions of the buildings when the camera looks across the street.
+    map.repeat.x = visibleWidth / width
+    map.offset.x = (1 - map.repeat.x) / 2
     const material = new T.MeshBasicMaterial({ map, alphaTest: 0.45, fog: true })
-    d.put(treePlane, material, x, baseY + height / 2, z, width, height, 1, -Math.PI / 2)
+    d.put(treePlane, material, x, baseY + height / 2, z, visibleWidth, height, 1, -Math.PI / 2)
   }
   const auditoriumMap = textureLoader.load('/drive/foellinger.webp')
   auditoriumMap.colorSpace = T.SRGBColorSpace
@@ -421,7 +448,7 @@ export function createWorld(initialNarrow: boolean) {
   ) {
     d.block(m, x, y + h / 2, z, w, h, depth)
     d.block(trim, x, y + h + 0.08, z, w + 0.34, 0.22, depth + 0.34)
-    d.block(trim, x, y + 0.22, z, w + 0.23, 0.43, depth + 0.23)
+    d.block(trim, x, y + 0.085, z, w + 0.23, 0.7, depth + 0.23)
   }
   function lamp(d: District, x: number, y: number, z: number) {
     const s = Math.sign(x)
@@ -429,15 +456,41 @@ export function createWorld(initialNarrow: boolean) {
     d.beam(iron, [x, y + 4.7, z], [x - s * 0.85, y + 5.15, z], 0.085)
     d.put(lampBulb, lampGlass, x - s * 0.9, y + 5.1, z, 0.22, 0.1, 0.16)
   }
-  function storefront(d: District, x: number, z: number, side: number, awning: T.Material) {
+  function storefront(d: District, x: number, z: number, side: number, awning: T.Material, y = 0) {
     const face = x - side * 2.78
-    d.block(shopGlass, face, 1.31, z, 0.1, 2.45, 7.5)
+    d.block(shopGlass, face, y + 1.31, z, 0.1, 2.45, 7.5)
     for (const off of [-3.6, -1.62, 0.22, 1.65, 3.6])
-      d.block(ivory, face - side * 0.085, 1.31, z + off, 0.12, 2.54, 0.1)
-    d.block(ivory, face - side * 0.09, 0.36, z, 0.15, 0.25, 7.48)
-    d.block(awning, face - side * 0.36, 2.74, z, 0.82, 0.16, 7.75)
-    d.block(awning, face - side * 0.76, 2.6, z, 0.075, 0.21, 7.75)
-    d.block(copper, face - side * 0.11, 1.09, z + 0.5, 0.035, 0.32, 0.035)
+      d.block(ivory, face - side * 0.085, y + 1.31, z + off, 0.12, 2.54, 0.1)
+    d.block(ivory, face - side * 0.09, y + 0.36, z, 0.15, 0.25, 7.48)
+    d.block(awning, face - side * 0.36, y + 2.74, z, 0.82, 0.16, 7.75)
+    d.block(awning, face - side * 0.76, y + 2.6, z, 0.075, 0.21, 7.75)
+    d.block(copper, face - side * 0.11, y + 1.09, z + 0.5, 0.035, 0.32, 0.035)
+  }
+  // Create a level pad for street furniture with a footing below the lower end of the grade.
+  function pavedPad(d: District, x: number, s: number, w: number, length: number) {
+    const a = sidewalkLevel(s - length / 2),
+      b = sidewalkLevel(s + length / 2)
+    const top = Math.max(a, b),
+      bottom = Math.min(a, b) - 0.36
+    d.block(sidewalk, x, (top + bottom) / 2, -s, w, top - bottom, length)
+    return top
+  }
+  function riverRail(d: District, x: number, s: number, length: number, crossing: number, halfWidth: number) {
+    // Leave an opening the width of the deck at each bridge landing.
+    const lo = s - length / 2,
+      hi = s + length / 2
+    for (const [a, b] of [
+      [lo, Math.min(hi, crossing - halfWidth)],
+      [Math.max(lo, crossing + halfWidth), hi],
+    ]) {
+      if (b <= a) continue
+      const mid = -(a + b) / 2
+      d.block(stone, x, 0.18, mid, 0.31, 0.43, b - a)
+      d.block(iron, x, 1.04, mid, 0.075, 0.075, b - a)
+      const bays = Math.max(1, Math.ceil((b - a) / 1.25))
+      for (let j = 0; j < bays; j++)
+        d.block(iron, x, 0.7, -a - ((j + 0.5) * (b - a)) / bays, 0.055, 0.72, 0.055)
+    }
   }
   function campus(d: District, x: number, z: number, dusk: boolean) {
     const m = dusk ? facadeAt(4) : facadeAt(0)
@@ -460,35 +513,150 @@ export function createWorld(initialNarrow: boolean) {
       d.put(sphere, ivory, x + 2, 2.14, z + 12 + i * 4, 0.59, 0.24, 0.59)
     }
   }
-  function bridge(d: District, x: number, z: number, london: boolean) {
-    const span = london ? 39 : 32,
-      deck = 6.5
-    d.block(london ? stone : iron, x, deck, z, 4, 0.65, span)
-    for (const s of [-1, 1])
-      for (const side of [-1, 1]) {
-        const zz = z + s * span * 0.4,
-          xx = x + side * 2
-        if (london) {
-          building(d, xx, 0, zz, 2.3, 13.8, 3, facadeAt(1), stone)
-          d.put(roof, slate, xx, 15.4, zz, 2.8, 3.4, 3.5)
-          for (let j = 0; j < 10; j++) {
-            const t = j / 10,
-              t2 = (j + 1) / 10
-            const y = 13 - 5.5 * Math.sin(t * Math.PI),
-              yn = 13 - 5.5 * Math.sin(t2 * Math.PI)
-            const a = z - span * 0.4 + t * span * 0.8,
-              b = z - span * 0.4 + t2 * span * 0.8
-            d.beam(teal, [xx, y, a], [xx, yn, b], 0.23)
-            d.beam(teal, [xx, y, a], [xx, deck, a], 0.085)
-          }
-        } else {
-          for (let i = 0; i < 6; i++) {
-            const a = z - span / 2 + (i * span) / 6
-            d.beam(iron, [xx, deck, a], [xx, deck + 3.5, a + span / 12], 0.18, true)
-            d.beam(iron, [xx, deck + 3.5, a + span / 12], [xx, deck, a + span / 6], 0.18, true)
-          }
+  // Cross the channel from embankment to embankment. The ramps meet the
+  // pavement and the towers and abutments extend below the waterline.
+  function riverBridge(d: District, z: number, london: boolean) {
+    const near = 6.4,
+      far = london ? 45 : 33,
+      h = london ? 2.0 : 1.36
+    const left = near + 4.0,
+      right = far - 4.0,
+      halfWidth = london ? 2.3 : 2.0
+    for (const [a, b, ya, yb] of [
+      [near, left, 0.09, h],
+      [left, right, h, h],
+      [right, far, h, 0.09],
+    ]) {
+      const slope = Math.atan2(yb - ya, b - a)
+      d.dummy.rotation.set(0, 0, slope)
+      d.dummy.position.set((a + b) / 2, (ya + yb) / 2 - 0.16, z)
+      d.dummy.scale.set(Math.hypot(b - a, yb - ya) + 0.04, 0.32, halfWidth * 2)
+      d.record(box, slate)
+      for (const edge of [-1, 1]) {
+        const zz = z + edge * (halfWidth - 0.08)
+        d.beam(london ? teal : iron, [a, ya + 0.93, zz], [b, yb + 0.93, zz], 0.095, true)
+        const bays = Math.ceil((b - a) / 1.6)
+        for (let j = 0; j <= bays; j++) {
+          const t = j / bays
+          d.block(iron, T.MathUtils.lerp(a, b, t), T.MathUtils.lerp(ya, yb, t) + 0.44, zz, 0.062, 0.98, 0.062)
         }
       }
+    }
+    for (const x of [left, right]) {
+      d.block(stone, x, (h - 2.4) / 2 - 0.16, z, 1.4, h + 2.4, 2 * halfWidth + 0.7)
+      d.block(ivory, x, h - 0.37, z, 1.67, 0.25, 2 * halfWidth + 1.0)
+    }
+    for (const edge of [-1, 1]) {
+      const zz = z + edge * halfWidth
+      if (london) {
+        for (const x of [left, right]) {
+          building(d, x, h, zz, 2.3, 10.5, 2.15, facadeAt(1), stone)
+          d.put(roof, slate, x, h + 11.68, zz, 2.8, 2.48, 2.75)
+          for (const off of [-0.95, 0.95]) {
+            d.put(pole, stone, x + off, h + 10.4, zz, 0.46, 2.3, 0.46)
+            d.put(cone, slate, x + off, h + 11.83, zz, 0.67, 0.66, 0.67)
+          }
+        }
+        d.block(stone, (left + right) / 2, h + 9.25, zz, right - left, 0.66, 0.75)
+        for (let n = 0; n < 12; n++) {
+          const t = n / 12,
+            t2 = (n + 1) / 12,
+            x = T.MathUtils.lerp(left, right, t)
+          const top = h + 8.5 - 5.3 * Math.sin(t * Math.PI)
+          d.beam(
+            teal,
+            [x, top, zz],
+            [T.MathUtils.lerp(left, right, t2), h + 8.5 - 5.3 * Math.sin(t2 * Math.PI), zz],
+            0.18,
+          )
+          d.beam(teal, [x, h, zz], [x, top, zz], 0.062)
+        }
+      } else {
+        for (let n = 0; n < 8; n++) {
+          const x = left + ((right - left) * n) / 8,
+            next = left + ((right - left) * (n + 1)) / 8
+          const top = (t: number) => h + 0.6 + 2.49 * Math.sin(t * Math.PI)
+          d.beam(copper, [x, top(n / 8), zz], [next, top((n + 1) / 8), zz], 0.2, true)
+          d.beam(copper, [x, h, zz], [next, top((n + 1) / 8), zz], 0.13, true)
+          d.beam(copper, [x, h, zz], [x, top(n / 8), zz], 0.12, true)
+        }
+      }
+    }
+  }
+
+  // Elevation of the railhead, high enough for the side camera to see the sign below the L.
+  const railY = 8.4
+  function elevatedRail(d: District) {
+    const path: [number, number][] = [
+      [-41, -66],
+      [-26, -66],
+      [-12, -66],
+    ]
+    for (let j = 1; j <= 7; j++) {
+      const a = (j * Math.PI) / 14
+      path.push([-12 + 12 * Math.sin(a), -78 + 12 * Math.cos(a)])
+    }
+    for (const s of [87, 102, 110, 119]) path.push([0, -s])
+    for (let j = 1; j <= 7; j++) {
+      const a = (j * Math.PI) / 14
+      path.push([-12 + 12 * Math.cos(a), -119 - 12 * Math.sin(a)])
+    }
+    path.push([-26, -131], [-41, -131])
+    for (let j = 0; j < path.length - 1; j++) {
+      const [x, z] = path[j],
+        [nx, nz] = path[j + 1],
+        length = Math.hypot(nx - x, nz - z)
+      const dx = (nx - x) / length,
+        dz = (nz - z) / length,
+        yaw = Math.atan2(dx, dz),
+        mx = (x + nx) / 2,
+        mz = (z + nz) / 2
+      d.put(box, copper, mx, railY - 0.21, mz, 4.18, 0.35, length + 0.22, yaw)
+      for (const side of [-1, 1]) {
+        const rail = side * 0.74,
+          edge = side * 1.96
+        d.beam(
+          iron,
+          [x - dz * rail, railY, z + dx * rail],
+          [nx - dz * rail, railY, nz + dx * rail],
+          0.1,
+          true,
+        )
+        d.beam(
+          iron,
+          [x - dz * edge, railY - 0.48, z + dx * edge],
+          [nx - dz * edge, railY - 0.48, nz + dx * edge],
+          0.32,
+          true,
+        )
+      }
+      if (length > 5 || j % 3 === 0) {
+        d.put(box, iron, x, railY - 0.64, z, 6.14, 0.42, 0.36, yaw)
+        for (const side of [-1, 1]) {
+          const xx = x - dz * side * 2.91,
+            zz = z + dx * side * 2.91
+          d.block(stone, xx, 0.14, zz, 0.56, 0.43, 0.57)
+          d.block(iron, xx, (railY - 0.44) / 2, zz, 0.27, railY - 0.74, 0.31)
+          d.beam(
+            iron,
+            [xx, railY - 1.77, zz],
+            [x - dz * side * 1.65, railY - 0.62, z + dx * side * 1.65],
+            0.16,
+            true,
+          )
+        }
+      }
+    }
+    for (const s of [102, 108.85, 115.7]) {
+      d.block(iron, 0, railY + 0.23, -s, 1.68, 0.39, 5.4)
+      d.block(ivory, 0, railY + 1.38, -s, 2.44, 1.96, 6.65)
+      d.block(slate, 0, railY + 2.38, -s, 2.47, 0.16, 6.65)
+      for (const side of [-1, 1]) {
+        d.block(vermilion, side * 1.229, railY + 0.95, -s, 0.04, 0.13, 6.55)
+        for (let n = 0; n < 6; n++)
+          d.block(shopGlass, side * 1.232, railY + 1.66, -s - 2.54 + n * 1.02, 0.042, 0.67, 0.77)
+      }
+    }
   }
   const farm = new District(),
     fieldEdge = new District()
@@ -498,7 +666,7 @@ export function createWorld(initialNarrow: boolean) {
       for (let k = 0; k < 130; k++) {
         const s = -27 + k * 0.52 + rng() * 0.22,
           x = side * (3.48 + row * 0.78 + rng() * 0.18)
-        if (s > 25 && (side === 1 ? x < 16 : x > -16)) continue
+        if (s >= farmEnd - 0.5) continue
         const h = 0.79 + rng() * 0.34
         const angle = rng() * 6.28
         if (row >= 8 && (row + k) % 2) continue
@@ -510,20 +678,19 @@ export function createWorld(initialNarrow: boolean) {
         if (!plot) plots.set(id, (plot = new District()))
         plot.put(near ? corn : distantCorn, cornMat, x, 0, -s, h, h, h, angle)
       }
-    for (let z = 22; z - 2.92 >= -farmEnd; z -= 2.9) {
+    for (let z = 22; z - 2.92 >= -boundaries[0]; z -= 2.9) {
       const x = side * 2.95
-      if (side === -1 && Math.abs(z + marks[0]) < 8) continue
       farm.block(timber, x, 0.42, z, 0.115, 0.85, 0.12)
       for (const y of [0.35, 0.68]) farm.block(timber, x, y, z - 1.45, 0.055, 0.077, 2.92)
     }
   }
-  for (let z = 27; z >= -farmEnd; z -= 18) {
+  for (let z = 27; z >= -boundaries[0]; z -= 18) {
     const x = -4.25
     farm.put(pole, timber, x, 3.35, z, 0.21, 6.7, 0.21)
     farm.block(timber, x, 6.2, z, 2.3, 0.17, 0.18)
     for (const off of [-0.92, 0, 0.92]) {
       farm.put(pole, ivory, x + off, 6.43, z, 0.1, 0.31, 0.1)
-      if (z - 18 < -farmEnd) continue
+      if (z - 18 < -boundaries[0]) continue
       farm.beam(iron, [x + off, 6.5, z], [x + off, 6.11, z - 9], 0.017)
       farm.beam(iron, [x + off, 6.11, z - 9], [x + off, 6.5, z - 18], 0.017)
     }
@@ -536,22 +703,22 @@ export function createWorld(initialNarrow: boolean) {
     for (let n = 0; n < 18; n++) farm.put(pole, copper, x, 0.55 + n * 0.51, z, 3.6, 0.043, 3.6)
   }
   // Weathered vertical siding, white trim, cross-braced doors and a metal roof.
-  farm.block(brick, 23, 2.05, -24, 7, 4.1, 10)
-  farm.put(roof, slate, 23, 5.24, -24, 8.1, 2.4, 11)
-  for (let k = 0; k < 38; k++) farm.block(timber, 19.48, 2.04, -28.8 + k * 0.258, 0.035, 4.05, 0.027)
-  for (let k = 0; k < 25; k++) farm.block(timber, 19.57 + k * 0.285, 2.04, -18.98, 0.04, 4.05, 0.025)
-  farm.block(timber, 23, 1.58, -18.93, 3.05, 3.12, 0.12)
+  farm.block(brick, 23, 2.05, -12, 7, 4.1, 10)
+  farm.put(roof, slate, 23, 5.24, -12, 8.1, 2.4, 11)
+  for (let k = 0; k < 38; k++) farm.block(timber, 19.48, 2.04, -16.8 + k * 0.258, 0.035, 4.05, 0.027)
+  for (let k = 0; k < 25; k++) farm.block(timber, 19.57 + k * 0.285, 2.04, -6.98, 0.04, 4.05, 0.025)
+  farm.block(timber, 23, 1.58, -6.93, 3.05, 3.12, 0.12)
   for (const s of [-1, 1]) {
-    farm.block(ivory, 23 + s * 1.54, 1.6, -18.83, 0.11, 3.24, 0.09)
-    farm.beam(ivory, [23 + s * 1.5, 0.12, -18.81], [23 - s * 1.5, 3.07, -18.81], 0.12, true)
+    farm.block(ivory, 23 + s * 1.54, 1.6, -6.83, 0.11, 3.24, 0.09)
+    farm.beam(ivory, [23 + s * 1.5, 0.12, -6.81], [23 - s * 1.5, 3.07, -6.81], 0.12, true)
   }
-  farm.block(ivory, 23, 3.17, -18.83, 3.18, 0.12, 0.09)
+  farm.block(ivory, 23, 3.17, -6.83, 3.18, 0.12, 0.09)
   for (let k = 0; k < 34; k++) {
     const x = (k % 2 ? 1 : -1) * (23 + rng() * 45)
     const z = T.MathUtils.lerp(28, -farmEnd + 5, rng())
     tree(farm, x, 0, z, 3 + rng() * 5)
   }
-  addFieldFlowers(fieldEdge)
+  addFieldFlowers(fieldEdge, boundaries[0])
   // The prairie horizon flanks the fields so the sightline into downtown stays open.
   for (let k = 0; k < 75; k++) {
     const x = (k % 2 ? 1 : -1) * (32 + Math.floor(k / 2) * 2.85)
@@ -563,89 +730,105 @@ export function createWorld(initialNarrow: boolean) {
   farm.group.add(fieldEdge.finish())
   world.add(farm.finish())
   // Raise the next skyline during the approach to the preceding sign, while it is still on the horizon.
+  const walkers: ReturnType<typeof createPedestrians>[] = []
+  const furniture = createStreetFurniture()
+  const foliage = solid(0x557b48),
+    greenShop = solid(0x2f5246)
+  const shrub = new T.IcosahedronGeometry(1, 1)
   const revealStarts = marks.map((_, i) => T.MathUtils.lerp(marks[i - 2] ?? 0, marks[i - 1] ?? 0, 0.45))
   function buildDistrict(i: number) {
     const d = new District(),
       begin = boundaries[i],
       end = boundaries[i + 1]
     for (let s = begin + 3; s < end; s += i === 5 ? 15 : 10) {
-      const y = terrain(s),
+      const y = streetLevel(s),
         z = -s
       for (const side of [-1, 1]) {
         const x = side * (i === 5 ? 13 : 8.8 + rng() * 2.9)
-        const rise = terrain(s + 5) - terrain(s - 5)
-        d.dummy.position.set(side * 4.2, y + 0.021, z)
-        d.dummy.rotation.set(Math.atan2(rise, 10), 0, 0)
-        d.dummy.scale.set(3.65, 0.115, Math.hypot(10, rise) + 0.02)
-        d.record(box, i === 5 ? whiteTrim : sidewalk)
         if (side === -1 && i < 5 && Math.abs(s - marks[i]) < 12) continue
         if (i === 0 || i === 3) {
           if (side === 1 && Math.abs(s - marks[i]) < 16) continue
           tree(d, x, y, -Math.min(s, end - 5), 4 + rng() * 2)
-          if (i === 3) lamp(d, side * 4.8, y, z)
+          if (i === 3) lamp(d, side * 5.72, y + 0.09, z)
           if (s % 20 > 10) {
-            d.put(pole, iron, side * 4.55, y + 2.55, z, 0.075, 5.1, 0.075)
-            d.block(navy, side * 4.55, y + 4.23, z + 0.39, 0.045, 1.34, 0.73)
-            d.block(vermilion, side * 4.55, y + 3.76, z + 0.39, 0.05, 0.35, 0.73)
-            d.block(gold, side * 4.55, y + 4.31, z + 0.39, 0.052, 0.12, 0.73)
+            d.put(pole, iron, side * 5.72, y + 2.55, z, 0.075, 5.1, 0.075)
+            d.block(navy, side * 5.72, y + 4.23, z + 0.39, 0.045, 1.34, 0.73)
+            d.block(vermilion, side * 5.72, y + 3.76, z + 0.39, 0.05, 0.35, 0.73)
+            d.block(gold, side * 5.72, y + 4.31, z + 0.39, 0.052, 0.12, 0.73)
           }
         }
         if (i === 1) {
           if (side === 1 && Math.abs(s - marks[i]) < 14) {
-            d.block(stone, 6.18, 0.18, z, 0.31, 0.43, 10)
-            d.block(iron, 6.19, 1.04, z, 0.08, 0.075, 10)
-            for (let rail = 0; rail < 8; rail++)
-              d.block(iron, 6.19, 0.72, z - 4.4 + rail * 1.25, 0.05, 0.7, 0.05)
+            riverRail(d, 6.18, s, 10, 103, 2.1)
             continue
           }
+          if (side < 0 && (s < 73 || s > 123)) continue
           const h = 10 + rng() * 18
           building(d, x, y, z, 5.4, h, 8.7, facadeAt(Math.floor(rng() * 3)))
           storefront(d, x, z, side, s % 20 > 10 ? navy : vermilion)
           building(d, x * 2.7, y, z, 6, h * 1.6, 8, facadeAt(2), iron)
           d.block(iron, x, y + h + 1, z, 2.7, 2, 3.3)
-          if (Math.abs(s - marks[i]) > 10) d.block(iron, side * 3.32, 2.95, z, 0.26, 5.9, 0.35)
-          if (Math.abs(s - marks[i]) > 10) {
-            d.block(iron, side * 3.32, 5.9, z, 0.34, 0.46, 10.1)
-            for (let t = 0; t < 4; t++)
-              d.beam(
-                iron,
-                [side * 3.32, 4.9, z + t * 2.5 - 5],
-                [side * 3.32, 5.9, z + t * 2.5 - 3.75],
-                0.13,
-                true,
-              )
-            d.block(iron, 0, 6.22, z, 7.15, 0.27, 0.27)
-            if (side === 1) d.block(copper, 0, 6.5, z, 7.15, 0.21, 10.02)
-          }
+          if ((Math.floor(s / 10) + side) % 3 === 0)
+            furniture.plaque(d, x - side * 3.585, 2.6, z, side, 4.8, 0.2, 'MARKET', '#244c45')
         }
         if (i === 2) {
           if (side === -1) {
-            building(d, x, y, z, 5.5, 6 + rng() * 5, 8.85, facadeAt(3))
-            storefront(d, x, z, side, navy)
-            d.block(brick, x, 10, z, 1.3, 2.5, 0.8)
+            if (Math.abs(s - 205) < 7) continue // bus pull-in
+            const h = 6 + rng() * 5
+            building(d, x, y, z, 5.5, h, 8.85, facadeAt(3))
+            const shopName = s === 155 ? 'PUBLIC HOUSE' : s === 235 ? 'BOOKSELLER' : ''
+            storefront(d, x, z, side, shopName ? greenShop : navy)
+            if (shopName) {
+              d.block(greenShop, x + 3.55, 2.6, z, 0.12, 0.54, 7.6)
+              furniture.plaque(d, x + 3.62, 2.6, z, side, 5.49, 0.43, shopName, '#25483b')
+            }
+            d.put(roof, slate, x, y + h + 0.64, z, 5.7, 1.4, 8.95)
+            for (const dz of [-2.75, 2.75]) {
+              d.block(brick, x + 0.36, y + h + 1.06, z + dz, 0.57, 2.12, 0.65)
+              d.put(pole, copper, x + 0.36, y + h + 2.23, z + dz, 0.34, 0.3, 0.34)
+            }
           } else {
-            d.block(stone, 6.6, 0.26, z, 0.4, 0.52, 10.05)
-            d.block(iron, 6.6, 1.06, z, 0.065, 0.065, 10.05)
-            for (let n = 0; n < 10; n++) d.block(iron, 6.6, 0.77, z - 4.5 + n, 0.043, 0.56, 0.043)
-            d.block(stone, 6.6, 0.58, z - 4.85, 0.49, 1.16, 0.49)
+            riverRail(d, 6.3, s, 10, 183, 2.4)
           }
-          lamp(d, side * 4.55, y, z)
+          lamp(d, side * 5.72, y + 0.09, z)
         }
         if (i === 4) {
           const m = facadeAt(5 + ((Math.floor(s / 10) + (side > 0 ? 1 : 0)) % 4))
           // Break the row of houses at the overlook so the bay and bridge are visible.
+          // Leave a paved bay on the building side of each sidewalk amenity.
+          if (side === -1 && (Math.abs(s - 478) < 9 || Math.abs(s - 587) < 9)) continue
           const overlook = side === 1 && Math.abs(s - marks[4]) < 17
           if (overlook) {
-            d.block(stone, 6.44, y / 2 - 2, z, 0.42, y + 4.2, 10.05)
-            d.block(ivory, 6.45, y + 0.3, z, 0.52, 0.6, 10.05)
-            d.block(teal, 6.45, y + 1.02, z, 0.07, 0.08, 10)
-            for (let rail = 0; rail < 8; rail++)
-              d.block(teal, 6.45, y + 0.77, z - 4.4 + rail * 1.25, 0.05, 0.52, 0.05)
+            for (let n = 0; n < 5; n++) {
+              const ss = s - 5 + n * 2,
+                top = sidewalkLevel(ss + 1)
+              d.block(stone, 6.29, (top - 4.3) / 2, -ss - 1, 0.3, top + 4.3, 2.03)
+              d.beam(
+                teal,
+                [6.28, sidewalkLevel(ss) + 1.01, -ss],
+                [6.28, sidewalkLevel(ss + 2) + 1.01, -ss - 2],
+                0.075,
+                true,
+              )
+              d.block(teal, 6.28, sidewalkLevel(ss) + 0.54, -ss, 0.07, 1.04, 0.07)
+            }
           }
-          for (let k = 0; !overlook && k < 2; k++) {
+          const corner = !overlook && (Math.floor((s - begin) / 10) + (side < 0 ? 2 : 0)) % 7 === 3
+          if (corner) {
+            const floor = Math.max(streetLevel(s - 4.45), streetLevel(s + 4.45)) + 0.1
+            building(d, side * 9.3, floor, z, 5.4, 5.6, 8.84, m)
+            d.block(stone, side * 9.3, floor - 0.67, z, 5.6, 1.37, 8.96)
+            storefront(d, side * 9.3, z, side, teal, floor)
+            furniture.plaque(d, side * 5.74, floor + 2.64, z, side, 4.4, 0.34, 'COFFEE', '#285950')
+            furniture.meter(d, side * 5.71, sidewalkLevel(s + 2.3), z - 2.3)
+          }
+          for (let k = 0; !overlook && !corner && k < 2; k++) {
             const zz = z + k * 4.7,
               xh = x + side * (k * 0.36),
               h = 5.5 + rng() * 2.8
+            const y = Math.max(streetLevel(-zz - 2.3), streetLevel(-zz + 2.3)) + 0.14
+            const foot = Math.min(streetLevel(-zz - 2.3), streetLevel(-zz + 2.3)) - 0.29
+            d.block(stone, xh, (foot + y) / 2, zz, 5.5, y - foot, 4.56)
             building(d, xh, y, zz, 5.4, h, 4.5, m)
             d.put(roof, slate, xh, y + h + 0.9, zz, 6, 1.7, 4.9)
             d.put(pole, m, xh - side * 2.7, y + h * 0.55, zz, 2.1, h * 0.65, 2.5)
@@ -655,13 +838,19 @@ export function createWorld(initialNarrow: boolean) {
               d.block(ivory, xh - side * 2.73, y + h * 0.53, zz + dz, 0.14, h * 0.87, 0.1)
             d.block(brick, xh + side * 0.94, y + h + 1.26, zz + 0.8, 0.54, 2.1, 0.61)
             d.put(cone, ivory, xh - side * 2.7, y + h * 0.91, zz, 2.4, 0.8, 2.8)
-            for (let k = 0; k < 4; k++)
-              d.block(stone, xh - side * (2.9 + 0.22 * k), y + 0.65 - k * 0.16, zz + 1.54, 0.55, 0.25, 1.02)
+            for (let k = 0; k < 4; k++) {
+              const top = T.MathUtils.lerp(y + 0.62, sidewalkLevel(-zz - 1.54) + 0.04, k / 3)
+              d.block(
+                stone,
+                xh - side * (2.9 + 0.25 * k),
+                (top + foot) / 2,
+                zz + 1.54,
+                0.48,
+                top - foot,
+                1.12,
+              )
+            }
           }
-          d.dummy.position.set(side * 0.72, y + 0.014, z)
-          d.dummy.rotation.set(Math.atan2(rise, 10), 0, 0)
-          d.dummy.scale.set(0.047, 0.025, Math.hypot(10, rise) + 0.025)
-          d.record(box, iron)
         }
         if (i === 5) {
           const h = 5 + rng() * 22
@@ -671,7 +860,44 @@ export function createWorld(initialNarrow: boolean) {
         }
       }
     }
+    // Side streets and paths connect the second row of buildings to the drive.
+    if (i === 0 || i === 3) {
+      const night = i === 3
+      for (let ss = begin + 8; ss < end - 4; ss += night ? 27 : 25) {
+        for (const side of [-1, 1]) {
+          const zz = -ss,
+            x = side * (night ? 23 : 36)
+          d.block(sidewalk, side * 13.2, -0.063, zz, 16, 0.17, 2.3)
+          if (Math.abs(ss - marks[i]) > 13 || !night) {
+            const h = night ? 7.8 : 6.2
+            building(d, x, 0, zz - 3.4, 8.2, h, 12.8, facadeAt(night ? 4 : 0))
+            d.block(stone, x - side * 4.22, 2.1, zz - 3.4, 0.32, 4.2, 3.6)
+            d.block(shopGlass, x - side * 4.41, 1.35, zz - 3.4, 0.08, 2.62, 1.94)
+            d.block(ivory, x - side * 4.58, 2.85, zz - 3.4, 1.1, 0.22, 2.92)
+            d.put(roof, slate, x, h + 0.95, zz - 3.4, 8.8, 2.05, 13.3)
+          }
+          if (Math.abs(ss - marks[i]) < 7 && side === -1) continue
+          d.block(sidewalk, side * 7.17, -0.032, zz + 3.2, 2.8, 0.17, 3.4)
+          furniture.bench(d, side * 7.31, 0.054, zz + 3.2, side)
+          for (const dz of [-2.1, 2.1]) {
+            d.block(brick, side * 8.95, 0.24, zz + dz, 1.05, 0.69, 2.58)
+            d.put(shrub, foliage, side * 8.95, 0.78, zz + dz, 0.68, 0.54, 1.42)
+          }
+          if (Math.abs(ss - marks[i]) > 11) tree(d, side * 12.4, 0, zz + 5.5, 4.2)
+        }
+      }
+      const entry = night ? 289 : 59
+      for (const dz of [-2.05, 2.05]) {
+        d.block(brick, 7.19, 0.83, -entry + dz, 1.1, 1.92, 0.91)
+        d.block(stone, 7.19, 1.86, -entry + dz, 1.24, 0.2, 1.04)
+      }
+      d.block(navy, 7.19, 1.32, -entry, 0.18, 0.85, 4.15)
+      furniture.plaque(d, 7.08, 1.32, -entry, 1, 3.94, 0.71, night ? 'GREEN STREET' : 'MAIN QUAD', '#24375a')
+      const busStop = night ? 379 : 27
+      furniture.shelter(d, -7.37, pavedPad(d, -7.2, busStop, 2.4, 4.6), -busStop, -1, 'CAMPUS BUS', '#263b60')
+    }
     if (i === 0) {
+      for (const s of [23, 32, 42, 54, 61]) tree(d, 30, 0, -s, 8 + (s % 3))
       campus(d, 19, -42, false)
       campus(d, -21, -53, false)
       // Bronze figure with extended arms on a limestone plinth at the campus gate.
@@ -681,14 +907,43 @@ export function createWorld(initialNarrow: boolean) {
       for (const s of [-1, 1]) d.beam(iron, [8 + s * 0.25, 2.68, -43], [8 + s * 1.02, 2.38, -42.7], 0.18)
     }
     if (i === 1) {
-      skyline(d, 'chicago-skyline.webp', 78, -99, 215, 35.45, -0.75)
-      d.block(water, 42, -0.88, -95, 74, 0.16, 34)
-      bridge(d, 17, -96, false)
+      // An L station on the cross street. Its platform sits alongside the rails.
+      d.block(cityGround, -23, -0.035, -66, 40, 0.17, 10)
+      d.block(stone, -22, railY + 0.01, -69.1, 16, 0.41, 2.5)
+      for (const x of [-28, -22, -16]) {
+        d.block(iron, x, (railY + 0.06) / 2, -69.2, 0.38, railY - 0.02, 0.38)
+        d.block(iron, x, railY + 1.4, -70.1, 0.16, 2.57, 0.16)
+      }
+      d.block(teal, -22, railY + 2.74, -69.24, 16.3, 0.2, 3.4)
+      for (let n = 0; n < 38; n++) {
+        const h = ((n + 1) * (railY + 0.21)) / 38
+        d.block(stone, -41.7 + n * 0.32, h / 2, -69.1, 0.34, h, 1.83)
+      }
+      for (const zz of [-68.19, -70.01]) d.beam(iron, [-41.7, 1.18, zz], [-29.85, railY + 1.16, zz], 0.085)
+      furniture.bench(d, 5.91, 0.09, -89, 1)
+      furniture.bench(d, 5.91, 0.09, -98, 1)
+      furniture.shelter(d, -12.8, pavedPad(d, -12.8, 73, 2.5, 4.4), -73, -1, 'LOOP STATION', '#36574d')
+      for (let n = 0; n < 5; n++) {
+        const ss = 74 + n * 11
+        const x = -34 - (n % 2) * 3,
+          h = 10 + ((n * 7) % 15)
+        building(d, x, 0, -ss, 8, h, 8.6, facadeAt(n % 2 === 0 ? 1 : 0), stone)
+        for (let level = 3.7; level < h - 1; level += 3.2) {
+          d.block(iron, x + 4.44, level, -ss, 0.88, 0.13, 3.25)
+          d.block(iron, x + 4.84, level + 0.46, -ss, 0.052, 0.88, 3.2)
+          d.beam(iron, [x + 4.04, level - 0.66, -ss - 1], [x + 4.8, level, -ss - 1], 0.08)
+        }
+      }
+      skyline(d, 'chicago-skyline.webp', 72, -101, 215, 35.45, -0.75, 62)
+      d.block(water, 19.7, -0.95, -95, 26.6, 0.16, 30.02)
+      for (const x of [6.38, 33.04]) d.block(stone, x, -0.6, -95, 0.24, 1.34, 30.2)
+      riverBridge(d, -103, false)
+      elevatedRail(d)
       for (let k = 0; k < 13; k++) {
-        const z = -55 - k * 7.6,
+        const z = -68 - k * 4.7,
           x = 42 + 8 * Math.sin(k * 2.7),
           h = 15 + 18 * rng()
-        if (Math.abs(z + 95) < 25) continue
+        if (k % 2 || Math.abs(z + 95) < 16) continue
         building(d, x, 0, z, 7.7, h, 7.3, facadeAt(k % 3), stone)
         if (k % 2 === 0) building(d, x, h, z, 5.5, 4.3, 5.3, facadeAt(2), iron)
       }
@@ -699,44 +954,32 @@ export function createWorld(initialNarrow: boolean) {
         building(d, x, 0, -83, 4, h, 7, facadeAt(2), iron)
         if (k > 0) d.put(pole, ivory, x, h + 2.7, -83, 0.11, 5.5, 0.11)
       }
-      for (let k = 0; k < 3; k++) {
-        const z = -117 - k * 7.3
-        d.block(stone, 0, 7.65, z, 2.55, 2.1, 7)
-        for (const side of [-1, 1])
-          for (let n = 0; n < 6; n++) d.block(iron, side * 1.29, 7.9, z - 2.7 + n * 1.02, 0.05, 0.68, 0.74)
-      }
     }
     if (i === 2) {
-      skyline(d, 'london-skyline.webp', 82, -189, 210, 21.82, -0.2)
-      d.block(water, 26, -0.055, -193, 38, 0.14, 122)
-      bridge(d, 20, -188, true)
+      for (let ss = 138; ss < 249; ss += 16) {
+        d.block(sidewalk, 48, -0.01, -ss, 7, 0.2, 16.01)
+        furniture.bench(d, 46, 0.09, -ss, 1)
+        tree(d, 47.8, 0, -ss - 4.2, 4.1)
+        building(d, -24, 0, -ss - 1.6, 8, 8 + (ss % 3), 12.4, facadeAt(3))
+      }
+      skyline(d, 'london-skyline.webp', 82, -193, 210, 21.82, -0.2, 122)
+      d.block(water, 25.7, -0.95, -192.5, 38.6, 0.15, 125.02)
+      for (const x of [6.44, 45.04]) d.block(stone, x, -0.6, -192.5, 0.32, 1.4, 125.1)
+      riverBridge(d, -183, true)
       for (let k = 0; k < 15; k++) {
         const z = -130 - k * 8.4,
           x = 48 + (k % 3) * 1.7,
           h = 5 + rng() * 6
         if (Math.abs(z + 191) < 23) continue
-        building(d, x, 0, z, 7, h, 8.1, facadeAt(k % 3 === 0 ? 1 : 3))
-        d.put(roof, slate, x, h + 1, z, 7.6, 2.2, 8.6)
-        for (const dz of [-2.7, 2.7]) d.block(brick, x, h + 1.18, z + dz, 0.63, 2.5, 0.64)
+        building(d, x + 4, 0, z, 7, h, 8.1, facadeAt(k % 3 === 0 ? 1 : 3))
+        d.put(roof, slate, x + 4, h + 1, z, 7.6, 2.2, 8.6)
+        for (const dz of [-2.7, 2.7]) d.block(brick, x + 4, h + 1.18, z + dz, 0.63, 2.5, 0.64)
       }
-      for (const side of [-1, 1]) {
-        d.block(teal, 20 + 2 * side, 6.85, -188, 0.12, 0.39, 39)
-        for (let n = 0; n < 16; n++)
-          d.beam(teal, [20 + 2 * side, 6.5, -207 + n * 2.4], [20 + 2 * side, 7.35, -205.8 + n * 2.4], 0.1)
-      }
-      d.block(stone, 20, 13.3, -188, 3.2, 0.55, 31)
-      for (const side of [-1, 1])
-        for (const bank of [-1, 1]) {
-          const x = 20 + side * 2,
-            z = -188 + bank * 15.6
-          for (const off of [-1, 1]) {
-            d.put(pole, stone, x + off * 0.99, 13.95, z, 0.38, 2.4, 0.38)
-            d.put(cone, slate, x + off * 0.99, 15.55, z, 0.58, 1.1, 0.58)
-          }
-        }
-      d.block(solid(0xad241c), -6.1, 1.8, -204, 2.3, 3.55, 8.5)
-      for (let k = 0; k < 8; k++)
-        for (const h of [1.45, 2.85]) d.block(facadeAt(2), -4.935, h, -207.6 + k, 0.03, 0.77, 0.74)
+      d.block(cityGround, -8.2, -0.04, -205, 4.2, 0.24, 13.5)
+      furniture.bus(d, -7.74, -205)
+      furniture.shelter(d, -10.6, pavedPad(d, -10.6, 203, 2.5, 5.8), -203, -1, 'BUS STOP', '#a63131')
+      furniture.kiosk(d, -5.73, -154)
+      furniture.kiosk(d, 5.76, -224)
     }
     if (i === 3) {
       // A lit campanile, faculty buildings and rows of elms define the evening quad.
@@ -777,38 +1020,78 @@ export function createWorld(initialNarrow: boolean) {
         const s = 311 + k * 14
         building(d, -13, 0, -s, 8, 7 + (k % 3) * 2, 11, facadeAt(4))
       }
-      for (let k = 0; k < 8; k++) {
-        const z = -335 - k * 1.1
-        for (const dz of [-0.42, 0.42])
-          d.put(newWheel, iron, 4.4, 0.35, z + dz, 0.64, 0.64, 0.64, Math.PI / 2)
-        d.beam(copper, [4.4, 0.35, z - 0.42], [4.4, 0.86, z], 0.06)
-      }
+      for (let k = 0; k < 5; k++)
+        furniture.bike(d, 5.79, 0.09, -330.8 - k * 2.15, k % 2 === 0 ? teal : copper)
+      for (let n = 0; n < 3; n++) furniture.bike(d, -5.73, 0.09, -369 - n * 1.65, navy)
+      furniture.cafe(d, -7.7, pavedPad(d, -7.7, 389, 3.5, 3.8), -389)
     }
     if (i === 4) {
-      d.block(water, 54, -3.9, -562, 98, 0.18, 95)
+      d.block(water, 55.2, -3.9, -562.5, 97.6, 0.18, 45.05)
       skyline(d, 'marin-headlands.webp', 88, -572, 210, 32.5, -4.1)
 
-      const red = solid(0xd74b26, 0.56, 0.3)
-      const x = 34,
-        z = -573
-      for (const dz of [-20, 20]) {
-        for (const off of [-2.9, 2.9]) d.block(red, x + off, 12, z + dz, 0.9, 24, 1.3)
-        for (const h of [11, 16, 21]) d.block(red, x, h, z + dz, 6.8, 0.82, 1.1)
+      for (const side of [-1, 1]) {
+        for (let ss = 432; ss < 692; ss += 17) {
+          if (side === 1 && ss > 535 && ss < 590) continue
+          const x = side * (26 + (ss % 4) * 1.2),
+            y = streetLevel(ss),
+            h = 7.7 + (ss % 5)
+          d.block(stone, x, y - 0.65, -ss, 7.6, 2.7, 9.3)
+          building(d, x, y + 0.65, -ss, 7.25, h, 9.05, facadeAt(5 + (ss % 4)))
+          d.put(roof, slate, x, y + h + 1.55, -ss, 7.65, 1.9, 9.35)
+        }
       }
-      d.block(slate, x, 7, z, 6, 0.6, 85)
-      for (const side of [-1, 1])
-        for (let k = 0; k < 20; k++) {
-          const t = k / 20,
-            n = (k + 1) / 20
-          d.beam(
-            red,
-            [x + side * 2.9, 23 - 12 * Math.sin(Math.PI * t), z - 20 + t * 40],
-            [x + side * 2.9, 23 - 12 * Math.sin(Math.PI * n), z - 20 + n * 40],
-            0.2,
-          )
+      for (const ss of [458, 510, 609, 660]) furniture.meter(d, 5.72, sidewalkLevel(ss), -ss)
+      furniture.shelter(d, -6.95, pavedPad(d, -7.2, 478, 2.6, 4.6), -478, -1, 'MUNI', '#90432e')
+      furniture.cafe(d, -7.7, pavedPad(d, -7.7, 587, 3.5, 3.8), -587)
+      // The two towers reach the bay floor. The outer cable spans and road
+      // approaches land on the headlands at either end of the bridge.
+      const red = solid(0xd74b26, 0.56, 0.3),
+        x = 34,
+        z = -562.5
+      for (const dz of [-15, 15]) {
+        d.block(stone, x, -2.94, z + dz, 8.0, 2.2, 4.4)
+        for (const off of [-2.9, 2.9]) d.block(red, x + off, 10.91, z + dz, 0.96, 25.6, 1.49)
+        for (const h of [8.1, 13, 18, 22]) d.block(red, x, h, z + dz, 6.8, 0.72, 1.24)
+      }
+      d.block(slate, x, 6.83, z, 6, 0.47, 30.1)
+      for (const direction of [-1, 1]) {
+        const endZ = z + direction * 43,
+          groundY = streetLevel(-endZ)
+        const slope = Math.atan2(direction * (7.05 - groundY), 28)
+        d.dummy.position.set(x, (7.05 + groundY) / 2 - 0.21, z + direction * 29)
+        d.dummy.rotation.set(slope, 0, 0)
+        d.dummy.scale.set(6, 0.45, Math.hypot(28, 7.05 - groundY) + 0.1)
+        d.record(box, slate)
+        d.block(stone, x, groundY + 0.06, endZ, 7.2, 1.9, 3.6)
+        for (const edge of [-1, 1]) {
+          const xx = x + edge * 2.9
+          for (let k = 0; k < 10; k++) {
+            const t = k / 10,
+              u = (k + 1) / 10
+            const cable = (v: number) => T.MathUtils.lerp(23.2, groundY + 1, v) - 2.3 * Math.sin(Math.PI * v)
+            const zz = z + direction * (15 + 28 * t)
+            d.beam(red, [xx, cable(t), zz], [xx, cable(u), z + direction * (15 + 28 * u)], 0.15)
+            d.beam(red, [xx, T.MathUtils.lerp(7.05, groundY, t), zz], [xx, cable(t), zz], 0.06)
+          }
+        }
+      }
+      for (const edge of [-1, 1])
+        for (let k = 0; k < 18; k++) {
+          const t = k / 18,
+            u = (k + 1) / 18,
+            xx = x + edge * 2.9,
+            zz = z - 15 + 30 * t
+          const cable = (v: number) => 23.2 - 11.0 * Math.sin(Math.PI * v)
+          d.beam(red, [xx, cable(t), zz], [xx, cable(u), z - 15 + 30 * u], 0.18)
+          d.beam(red, [xx, 7.05, zz], [xx, cable(t), zz], 0.066)
         }
     }
     const g = d.finish()
+    if (i < stops.length) {
+      const crowd = createPedestrians(i, begin, end, marks[i], sidewalkLevel)
+      walkers[i] = crowd
+      g.add(crowd.group)
+    }
     g.visible = false
     world.add(g)
     districts.push(g)
@@ -879,7 +1162,7 @@ export function createWorld(initialNarrow: boolean) {
     // Leave room for the car to roll past the preceding sign during its ten-second pause.
     return T.MathUtils.smoothstep(distance, marks[district - 1] + 4, boundaries[district])
   }
-  function update(distance: number, clock: number) {
+  function update(distance: number, clock: number, walkTime = clock) {
     prepareDistrict(distance)
     breeze.value = clock
     const londonArrival = arrival(distance, 2)
@@ -891,11 +1174,19 @@ export function createWorld(initialNarrow: boolean) {
     const coast = coastArrival * (1 - white)
     paper.value = white
     wet.value = london
-    farm.group.visible = distance < chicagoStart
+    farm.group.visible = distance < farmEnd + 14
     districts.forEach((g, i) => {
-      const height = i === 0 ? 1 : T.MathUtils.smoothstep(distance, revealStarts[i], marks[i - 1])
-      g.visible = height > 0 && distance < boundaries[i + 1] + 38
-      if (g.visible) g.scale.y = Math.max(0.003, height)
+      // Raise the distant skyline from below grade. By the preceding sign the
+      // district is fully grounded and the sidewalks can receive their walkers.
+      const reveal = i === 0 ? 1 : T.MathUtils.smoothstep(distance, revealStarts[i], marks[i - 1])
+      g.visible = reveal > 0 && distance < boundaries[i + 1] + 38
+      if (!g.visible) return
+      g.position.y = -58 * (1 - reveal)
+      const crowd = walkers[i]
+      if (crowd) {
+        crowd.group.visible = reveal === 1 && distance + 100 >= boundaries[i]
+        if (crowd.group.visible) crowd.update(distance, walkTime)
+      }
     })
     for (let i = 0; i < signs.length; i++) {
       const remaining = Math.abs(distance - (i === 5 ? marks[5] + 88 : marks[i]))
@@ -904,10 +1195,17 @@ export function createWorld(initialNarrow: boolean) {
     }
     return { london, dusk, coast, white, district: boundaries.findIndex((start) => distance < start) }
   }
-  return { world, update, resize, dispose: () => clearTimeout(pendingBuild) }
+  return {
+    world,
+    update,
+    resize,
+    dispose: () => {
+      clearTimeout(pendingBuild)
+      walkers.forEach((crowd) => crowd.dispose())
+    },
+  }
 }
 const lampBulb = new T.SphereGeometry(1, 8, 5)
-const newWheel = new T.TorusGeometry(0.48, 0.052, 6, 18)
 function silverMaterial() {
   return solid(0xaca99b, 0.39, 0.64)
 }

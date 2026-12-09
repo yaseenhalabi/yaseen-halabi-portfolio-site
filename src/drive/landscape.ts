@@ -4,7 +4,7 @@ import { District } from './district'
 
 // One wind-bent clump per instance. Set the light along each blade and down into
 // the crown so dense planting retains its depth even outside the shadow frustum.
-export function addFieldFlowers(d: District) {
+export function addFieldFlowers(d: District, end: number) {
   const rng = seeded(413)
   const positions: number[] = [],
     colors: number[] = []
@@ -54,6 +54,7 @@ export function addFieldFlowers(d: District) {
     for (let k = 0; k < 1850; k++) {
       const z = 24 - rng() * 80,
         x = side * (2.87 + rng() * 0.55)
+      if (-z >= end - .3) continue
       const h = 0.55 + rng() * 0.62
       const flowering = Math.sin(z * 0.39 + side) + rng() * 0.9 > 0.8
       d.put(flowering ? bloom : grass, material, x, -0.065, z, h, h, h, rng() * 6.28)

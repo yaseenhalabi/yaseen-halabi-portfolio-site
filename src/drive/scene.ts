@@ -206,6 +206,7 @@ export function mountDrive(
   const observer = new ResizeObserver(resize)
   observer.observe(host)
   resize()
+  let walkTime = 0
   let shadowDistance = -Infinity,
     shadowTime = -Infinity
   function render(now: number) {
@@ -232,7 +233,8 @@ export function mountDrive(
       mark.position.y = 0.017
       mark.position.z = 1.388 + length / 2
     }
-    const { london, dusk, coast, white, district } = world.update(distance, clock)
+    walkTime += dt * (phase === 'sign' ? 0.45 : 1)
+    const { london, dusk, coast, white, district } = world.update(distance, clock, walkTime)
     world.world.position.set(0, -terrain(distance), distance)
     vehicle.car.rotation.x = Math.atan2(terrain(distance + 1) - terrain(distance - 1), 2)
     shadow.rotation.x = -Math.PI / 2 + vehicle.car.rotation.x
