@@ -14,7 +14,7 @@ const terrain = (s: number) =>
     : 3.9 * Math.sin(((s - 425) / 285) * Math.PI * 4) * Math.sin(((s - 425) / 285) * Math.PI) ** 2
 export { terrain }
 
-function makeCorn() {
+function makeCorn(distant = false) {
   const positions: number[] = [],
     colors: number[] = [],
     indices: number[] = []
@@ -34,14 +34,15 @@ function makeCorn() {
     vertex(0.01 * Math.cos(a), 1.86, 0.01 * Math.sin(a), 0xb29954)
     indices.push(i, i + 1, i + 2, i, i + 2, i + 3)
   }
-  for (let l = 0; l < 9; l++) {
+  const segments = distant ? 2 : 5
+  for (let l = 0; l < 9; l += distant ? 2 : 1) {
     const a = l * 2.36 + 0.25 * random(),
       y = 0.22 + l * 0.17,
       len = 0.36 + Math.sin((l / 9) * Math.PI) * 0.27
     const start = positions.length / 3
     // A folded midrib and drooping tip catch different facets of the sunlight.
-    for (let k = 0; k <= 5; k++) {
-      const t = k / 5,
+    for (let k = 0; k <= segments; k++) {
+      const t = k / segments,
         radius = t * len
       const w = (0.024 + 0.085 * Math.sin(t * Math.PI)) * (1 - t * 0.96)
       for (const side of [-1, 0, 1]) {
@@ -202,7 +203,7 @@ function signTexture(i: number, narrow: boolean) {
       }
   })
 }
-export function createWorld() {
+export function createWorld(initialNarrow: boolean) {
   const world = new T.Group(),
     rng = seeded(12097),
     districts: T.Group[] = []
@@ -215,17 +216,21 @@ export function createWorld() {
     slate = solid(0x374a57),
     chalk = solid(0xf6f5f2),
     whiteTrim = solid(0xe9e8e3)
-  const fac = [
-    facade('#b34e31'),
-    facade('#dcad74'),
-    facade('#366582', true),
-    facade('#bb754f'),
-    facade('#bc5032', false, true),
-    facade('#65afa1', false, false, true),
-    facade('#d48274', false, false, true),
-    facade('#e4bb76', false, false, true),
-    facade('#8699c1', false, false, true),
+  const facades = [
+    () => facade('#b34e31'),
+    () => facade('#dcad74'),
+    () => facade('#366582', true),
+    () => facade('#bb754f'),
+    () => facade('#bc5032', false, true),
+    () => facade('#65afa1', false, false, true),
+    () => facade('#d48274', false, false, true),
+    () => facade('#e4bb76', false, false, true),
+    () => facade('#8699c1', false, false, true),
   ]
+  const cachedFacades: T.MeshStandardMaterial[] = []
+  function facadeAt(i: number) {
+    return (cachedFacades[i] ??= facades[i]())
+  }
   const textureLoader = new T.TextureLoader()
   function surfaceMap(file: string, repeatX: number, repeatY: number, color = true) {
     const tex = textureLoader.load('/drive/' + file)
@@ -237,7 +242,7 @@ export function createWorld() {
   }
   const asphalt = new T.MeshStandardMaterial({
     color: 0x9aa4a6,
-    map: surfaceMap('asphalt.jpg', 1, 1),
+    map: surfaceMap('asphalt.webp', 1, 1),
     roughness: 0.86,
     normalMap: surfaceMap('asphalt-normal.webp', 1, 1, false),
     normalScale: new T.Vector2(0.65, 0.65),
@@ -327,6 +332,7 @@ export function createWorld() {
     o.castShadow = false
   })
   const corn = makeCorn(),
+    distantCorn = makeCorn(true),
     cornMat = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.96 })
   cornMat.onBeforeCompile = (shader) => {
     shader.uniforms.prairieTime = breeze
@@ -416,7 +422,7 @@ export function createWorld() {
     const s = Math.sign(x)
     d.put(pole, iron, x, y + 2.5, z, 0.11, 5, 0.11)
     d.beam(iron, [x, y + 4.7, z], [x - s * 0.85, y + 5.15, z], 0.085)
-    d.put(sphere, lampGlass, x - s * 0.9, y + 5.1, z, 0.22, 0.1, 0.16)
+    d.put(lampBulb, lampGlass, x - s * 0.9, y + 5.1, z, 0.22, 0.1, 0.16)
   }
   function storefront(d: District, x: number, z: number, side: number, awning: T.Material) {
     const face = x - side * 2.78
@@ -429,7 +435,7 @@ export function createWorld() {
     d.block(copper, face - side * 0.11, 1.09, z + 0.5, 0.035, 0.32, 0.035)
   }
   function campus(d: District, x: number, z: number, dusk: boolean) {
-    const m = dusk ? fac[4] : fac[0]
+    const m = dusk ? facadeAt(4) : facadeAt(0)
     building(d, x, 0, z, 12, 5.6, 20, m)
     if (x > 0 && !dusk) {
       d.put(treePlane, auditorium, x - 6.02, 3.07, z, 20, 6.12, 1, -Math.PI / 2)
@@ -458,7 +464,7 @@ export function createWorld() {
         const zz = z + s * span * 0.4,
           xx = x + side * 2
         if (london) {
-          building(d, xx, 0, zz, 2.3, 13.8, 3, fac[1], stone)
+          building(d, xx, 0, zz, 2.3, 13.8, 3, facadeAt(1), stone)
           d.put(roof, slate, xx, 15.4, zz, 2.8, 3.4, 3.5)
           for (let j = 0; j < 10; j++) {
             const t = j / 10,
@@ -481,6 +487,7 @@ export function createWorld() {
   }
   const farm = new District(),
     fieldEdge = new District()
+  const plots = new Map<number, District>()
   for (const side of [-1, 1]) {
     for (let row = 0; row < 22; row++)
       for (let k = 0; k < 130; k++) {
@@ -488,8 +495,15 @@ export function createWorld() {
           x = side * (3.48 + row * 0.78 + rng() * 0.18)
         if (s > 25 && (side === 1 ? x < 16 : x > -16)) continue
         const h = 0.79 + rng() * 0.34
-        const field = row < 3 ? fieldEdge : farm
-        field.put(corn, cornMat, x, 0, -s, h, h, h, rng() * 6.28)
+        const angle = rng() * 6.28
+        if (row >= 8 && (row + k) % 2) continue
+        // Roadside leaves keep their folds. Batch deeper rows in short plots so
+        // the chase camera can cull whole stretches of field behind the car.
+        const near = row < 3
+        const id = (side > 0 ? 100 : 0) + (near ? 50 : 0) + Math.floor(k / 24)
+        let plot = plots.get(id)
+        if (!plot) plots.set(id, (plot = new District()))
+        plot.put(near ? corn : distantCorn, cornMat, x, 0, -s, h, h, h, angle)
       }
     for (let k = 0; k < 32; k++) {
       const z = 22 - k * 2.9,
@@ -534,12 +548,13 @@ export function createWorld() {
   for (let k = 0; k < 75; k++) tree(farm, -105 + k * 2.85, 0, -89 - rng() * 14, 3.3 + rng() * 7)
   addRidge(farm.group, -12, -118, 255, 65, 3.8, 71, 0x64893d)
   addRidge(farm.group, 65, -133, 250, 78, 6.4, 92, 0x5e9470)
+  for (const [id, plot] of plots) farm.group.add(plot.finish(id % 100 >= 50))
   farm.group.add(fieldEdge.finish())
   world.add(farm.finish())
   const boundaries = [20, 64, 132, 254, 421, 700, 1100]
   // Raise the next skyline during the approach to the preceding sign, while it is still on the horizon.
   const revealStarts = marks.map((_, i) => T.MathUtils.lerp(marks[i - 2] ?? 0, marks[i - 1] ?? 0, 0.45))
-  for (let i = 0; i < 6; i++) {
+  function buildDistrict(i: number) {
     const d = new District(),
       begin = boundaries[i],
       end = boundaries[i + 1]
@@ -574,9 +589,9 @@ export function createWorld() {
             continue
           }
           const h = 10 + rng() * 18
-          building(d, x, y, z, 5.4, h, 8.7, fac[Math.floor(rng() * 3)])
+          building(d, x, y, z, 5.4, h, 8.7, facadeAt(Math.floor(rng() * 3)))
           storefront(d, x, z, side, s % 20 > 10 ? navy : vermilion)
-          building(d, x * 2.7, y, z, 6, h * 1.6, 8, fac[2], iron)
+          building(d, x * 2.7, y, z, 6, h * 1.6, 8, facadeAt(2), iron)
           d.block(iron, x, y + h + 1, z, 2.7, 2, 3.3)
           if (Math.abs(s - marks[i]) > 10) d.block(iron, side * 3.32, 2.95, z, 0.26, 5.9, 0.35)
           if (Math.abs(s - marks[i]) > 10) {
@@ -595,7 +610,7 @@ export function createWorld() {
         }
         if (i === 2) {
           if (side === -1) {
-            building(d, x, y, z, 5.5, 6 + rng() * 5, 8.85, fac[3])
+            building(d, x, y, z, 5.5, 6 + rng() * 5, 8.85, facadeAt(3))
             storefront(d, x, z, side, navy)
             d.block(brick, x, 10, z, 1.3, 2.5, 0.8)
           } else {
@@ -607,7 +622,7 @@ export function createWorld() {
           lamp(d, side * 4.55, y, z)
         }
         if (i === 4) {
-          const m = fac[5 + ((Math.floor(s / 10) + (side > 0 ? 1 : 0)) % 4)]
+          const m = facadeAt(5 + ((Math.floor(s / 10) + (side > 0 ? 1 : 0)) % 4))
           // Break the row of houses at the overlook so the bay and bridge are visible.
           const overlook = side === 1 && Math.abs(s - marks[4]) < 17
           if (overlook) {
@@ -664,14 +679,14 @@ export function createWorld() {
           x = 42 + 8 * Math.sin(k * 2.7),
           h = 15 + 18 * rng()
         if (Math.abs(z + 95) < 25) continue
-        building(d, x, 0, z, 7.7, h, 7.3, fac[k % 3], stone)
-        if (k % 2 === 0) building(d, x, h, z, 5.5, 4.3, 5.3, fac[2], iron)
+        building(d, x, 0, z, 7.7, h, 7.3, facadeAt(k % 3), stone)
+        if (k % 2 === 0) building(d, x, h, z, 5.5, 4.3, 5.3, facadeAt(2), iron)
       }
       // Stepped Chicago skyscraper with twin antenna masts and a passing L train.
       for (let k = 0; k < 3; k++) {
         const x = 37 + k * 3.6,
           h = 32 + k * 6.8
-        building(d, x, 0, -83, 4, h, 7, fac[2], iron)
+        building(d, x, 0, -83, 4, h, 7, facadeAt(2), iron)
         if (k > 0) d.put(pole, ivory, x, h + 2.7, -83, 0.11, 5.5, 0.11)
       }
       for (let k = 0; k < 3; k++) {
@@ -690,7 +705,7 @@ export function createWorld() {
           x = 48 + (k % 3) * 1.7,
           h = 5 + rng() * 6
         if (Math.abs(z + 191) < 23) continue
-        building(d, x, 0, z, 7, h, 8.1, fac[k % 3 === 0 ? 1 : 3])
+        building(d, x, 0, z, 7, h, 8.1, facadeAt(k % 3 === 0 ? 1 : 3))
         d.put(roof, slate, x, h + 1, z, 7.6, 2.2, 8.6)
         for (const dz of [-2.7, 2.7]) d.block(brick, x, h + 1.18, z + dz, 0.63, 2.5, 0.64)
       }
@@ -711,7 +726,7 @@ export function createWorld() {
         }
       d.block(solid(0xad241c), -6.1, 1.8, -204, 2.3, 3.55, 8.5)
       for (let k = 0; k < 8; k++)
-        for (const h of [1.45, 2.85]) d.block(fac[2], -4.935, h, -207.6 + k, 0.03, 0.77, 0.74)
+        for (const h of [1.45, 2.85]) d.block(facadeAt(2), -4.935, h, -207.6 + k, 0.03, 0.77, 0.74)
     }
     if (i === 3) {
       // A lit campanile, faculty buildings and rows of elms define the evening quad.
@@ -742,7 +757,7 @@ export function createWorld() {
         emissive: 0xffc37c,
         emissiveIntensity: 0.45,
       })
-      building(d, 26, 0, -320, 4.8, 17.4, 4.8, fac[4])
+      building(d, 26, 0, -320, 4.8, 17.4, 4.8, facadeAt(4))
       d.block(stone, 26, 17.78, -320, 5.2, 0.65, 5.2)
       d.block(dial, 26, 15.12, -320, 4.84, 2.8, 3.1)
       d.put(roof, teal, 26, 20.2, -320, 5.3, 4.3, 5.3)
@@ -750,7 +765,7 @@ export function createWorld() {
       campus(d, 19, -343, true)
       for (let k = 0; k < 6; k++) {
         const s = 311 + k * 14
-        building(d, -13, 0, -s, 8, 7 + (k % 3) * 2, 11, fac[4])
+        building(d, -13, 0, -s, 8, 7 + (k % 3) * 2, 11, facadeAt(4))
       }
       for (let k = 0; k < 8; k++) {
         const z = -335 - k * 1.1
@@ -784,13 +799,29 @@ export function createWorld() {
         }
     }
     const g = d.finish()
+    g.visible = false
     world.add(g)
     districts.push(g)
   }
+  buildDistrict(0)
+  // Stage only the upcoming skyline while the current district is visible.
+  let pendingBuild = 0
+  function prepareDistrict(distance: number) {
+    const i = districts.length
+    if (i === stops.length + 1) return
+    if (distance > revealStarts[i]) {
+      buildDistrict(i)
+    } else if (!pendingBuild && distance + 18 >= revealStarts[i]) {
+      pendingBuild = window.setTimeout(() => {
+        pendingBuild = 0
+        if (districts.length === i) buildDistrict(i)
+      }, 0)
+    }
+  }
+  let narrowSigns = initialNarrow
   const posts = solid(0x858d83, 0.5, 0.45),
     signs: T.Mesh<T.BoxGeometry, T.MeshStandardMaterial>[] = [],
-    narrowSigns: T.Texture[] = [],
-    wideSigns: T.Texture[] = []
+    compactSigns: boolean[] = []
   for (let i = 0; i <= stops.length; i++) {
     const s = i === 5 ? marks[5] + 88 : marks[i] + 1.9,
       end = i === 5
@@ -806,15 +837,11 @@ export function createWorld() {
       p.scale.set(0.1, postHeight, 0.1)
       group.add(p)
     }
-    const tex = signTexture(i, false)
-    wideSigns.push(tex)
-    narrowSigns.push(signTexture(i, true))
+    compactSigns.push(false)
     const board = new T.Mesh(
       new T.BoxGeometry(w, h, 0.12),
       new T.MeshStandardMaterial({
-        map: tex,
         roughness: 0.87,
-        emissiveMap: tex,
         emissive: 0xffffff,
         emissiveIntensity: end ? 0.1 : 0.35,
       }),
@@ -825,21 +852,25 @@ export function createWorld() {
     signs.push(board)
     world.add(group)
   }
+  function fitSign(board: (typeof signs)[number], i: number) {
+    const compact = narrowSigns && i < stops.length
+    if (board.material.map && compactSigns[i] === compact) return
+    board.material.map?.dispose()
+    board.material.map = signTexture(i, compact)
+    board.material.emissiveMap = board.material.map
+    board.material.needsUpdate = true
+    board.scale.set(compact ? 0.6 : 1, compact ? 1.1 : 1, 1)
+    compactSigns[i] = compact
+  }
   function resize(narrow: boolean) {
-    signs.forEach((s, i) => {
-      const compact = narrow && i < 5
-      s.material.map = compact ? narrowSigns[i] : wideSigns[i]
-      s.material.emissiveMap = s.material.map
-      s.scale.x = compact ? 0.6 : 1
-      s.scale.y = compact ? 1.1 : 1
-      s.material.needsUpdate = true
-    })
+    narrowSigns = narrow
   }
   function arrival(distance: number, district: number) {
     // Leave room for the car to roll past the preceding sign during its ten-second pause.
     return T.MathUtils.smoothstep(distance, marks[district - 1] + 4, boundaries[district])
   }
   function update(distance: number, clock: number) {
+    prepareDistrict(distance)
     breeze.value = clock
     const londonArrival = arrival(distance, 2)
     const campusArrival = arrival(distance, 3)
@@ -856,12 +887,16 @@ export function createWorld() {
       g.visible = height > 0 && distance < boundaries[i + 1] + 38
       if (g.visible) g.scale.y = Math.max(0.003, height)
     })
-    for (let i = 0; i < signs.length; i++)
-      signs[i].parent!.visible = Math.abs(distance - (i === 5 ? marks[5] + 88 : marks[i])) < 100
+    for (let i = 0; i < signs.length; i++) {
+      const remaining = Math.abs(distance - (i === 5 ? marks[5] + 88 : marks[i]))
+      if (remaining < 120) fitSign(signs[i], i)
+      signs[i].parent!.visible = remaining < 100
+    }
     return { london, dusk, coast, white, district: boundaries.findIndex((start) => distance < start) }
   }
-  return { world, update, resize }
+  return { world, update, resize, dispose: () => clearTimeout(pendingBuild) }
 }
+const lampBulb = new T.SphereGeometry(1, 8, 5)
 const newWheel = new T.TorusGeometry(0.48, 0.052, 6, 18)
 function silverMaterial() {
   return solid(0xaca99b, 0.39, 0.64)

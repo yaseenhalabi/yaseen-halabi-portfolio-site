@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
+import { loadReflection } from './reflections'
 import { createCar } from './car'
 export { loadCarBody } from './car'
 import { canvasMap } from './geometry'
@@ -14,18 +14,16 @@ export function mountDrive(
   onFailure: () => void,
 ) {
   const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
-  renderer.setSize(host.clientWidth, host.clientHeight)
-  const maxRatio = Math.min(window.devicePixelRatio, 1.65)
-  renderer.setPixelRatio(maxRatio)
   renderer.toneMapping = T.NeutralToneMapping
   renderer.toneMappingExposure = 0.99
   renderer.shadowMap.enabled = true
+  renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.type = T.PCFShadowMap
   host.appendChild(renderer.domElement)
   renderer.domElement.setAttribute('aria-hidden', 'true')
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(45, 1, 0.045, 340)
-  const world = createWorld(),
+  const world = createWorld(host.clientWidth / host.clientHeight < 0.83),
     vehicle = createCar(body)
   scene.add(world.world, vehicle.car)
   scene.environmentIntensity = 0.56
@@ -43,7 +41,8 @@ export function mountDrive(
   sun.shadow.bias = -0.00025
   vehicle.car.traverse((o) => {
     if (o instanceof T.Mesh && !o.material.transparent) {
-      o.castShadow = true
+      // The opaque shell and tires cast the vehicle silhouette. Trim and cabin details receive it.
+      o.castShadow = o.material.name === 'Attitude Black metallic' || o.material.name === 'Tire'
       o.receiveShadow = true
     }
   })
@@ -67,7 +66,7 @@ export function mountDrive(
       sunset: { value: 0 },
     },
     vertexShader: `varying vec3 ray;
-      void main() { ray = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+      void main() { ray = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w; }`,
     fragmentShader: `uniform sampler2D sky;
       uniform float loaded, wash, sunset;
       uniform vec3 zenith, horizon, sunDir;
@@ -75,7 +74,7 @@ export function mountDrive(
       void main() {
         vec3 r = normalize(ray);
         vec2 uv = vec2(fract(atan(r.z,r.x) * .15915494 + .33), asin(clamp(r.y,-1.,1.)) * .31830989 + .5);
-        vec3 photo = texture2D(sky, uv).rgb;
+        vec3 photo = 4. * texture2D(sky, uv).rgb;
         float whiteness = photo.r / max(.008, photo.b);
         float cloud = smoothstep(.52, .94, whiteness) * loaded * smoothstep(-.045, .085, r.y);
         vec3 air = mix(horizon, zenith, pow(smoothstep(-.065,.72,r.y), .65));
@@ -90,46 +89,50 @@ export function mountDrive(
       }`,
   })
   const sky = new T.Mesh(new T.SphereGeometry(245, 48, 28), skyMat)
-  sky.renderOrder = -10
+  sky.renderOrder = 10
   scene.add(sky)
-  let disposed = false,
-    environment: T.Texture | undefined
-  new HDRLoader().load(
-    '/drive/prairie-sky.hdr',
-    (tex) => {
-      if (disposed) {
-        tex.dispose()
-        return
-      }
-      tex.mapping = T.EquirectangularReflectionMapping
-      environment = tex
-      scene.environment = tex
-      skyMat.uniforms.sky.value = tex
-      skyMat.uniforms.loaded.value = 1
-    },
-    undefined,
-    () => {},
-  )
-  const probeMap = new T.WebGLCubeRenderTarget(host.clientWidth < 640 ? 64 : 128, { type: T.HalfFloatType })
-  const probe = new T.CubeCamera(0.15, 300, probeMap)
-  const prefilter = new T.PMREMGenerator(renderer)
-  let localReflection: ReturnType<T.PMREMGenerator['fromCubemap']> | undefined
+  let disposed = false
+  const skyTexture = new T.TextureLoader().load('/drive/prairie-sky.webp', () => {
+    skyMat.uniforms.loaded.value = 1
+  })
+  skyTexture.colorSpace = T.SRGBColorSpace
+  skyMat.uniforms.sky.value = skyTexture
+
+  const reflections = new Map<number, Promise<T.Texture | undefined>>()
+  const ownedReflections = new Set<T.Texture>()
+  function reflection(index: number) {
+    let pending = reflections.get(index)
+    if (!pending) {
+      pending = loadReflection(index < 0 ? 'global' : String(index))
+        .then((texture) => {
+          if (disposed) {
+            texture.dispose()
+            return
+          }
+          ownedReflections.add(texture)
+          return texture
+        })
+        .catch(() => undefined)
+      reflections.set(index, pending)
+    }
+    return pending
+  }
+  void reflection(-1).then((texture) => {
+    if (!disposed && texture) scene.environment = texture
+  })
   let lastDistrict = -1
   function reflectDistrict(district: number) {
-    if (district === lastDistrict || !environment) return
+    if (district === lastDistrict) return
     lastDistrict = district
-    vehicle.car.visible = false
-    probe.position.set(0, 1.05, 0)
-    renderer.shadowMap.autoUpdate = false
-    probe.update(renderer, scene)
-    renderer.shadowMap.autoUpdate = true
-    localReflection = prefilter.fromCubemap(probeMap.texture, localReflection)
-    vehicle.reflective.forEach((material) => {
-      material.envMap = localReflection!.texture
-      material.envMapIntensity = 1.12
-      material.needsUpdate = true
+    void reflection(district).then((texture) => {
+      if (!texture || disposed || district !== lastDistrict) return
+      vehicle.reflective.forEach((material) => {
+        if (!material.envMap) material.needsUpdate = true
+        material.envMap = texture
+        material.envMapIntensity = 1.12
+      })
+      if (district < 6) void reflection(district + 1)
     })
-    vehicle.car.visible = true
   }
   const shade = canvasMap(128, 128, (c) => {
     const g = c.createRadialGradient(64, 64, 4, 64, 64, 64)
@@ -165,25 +168,47 @@ export function mountDrive(
     color = new T.Color()
   let narrow = false,
     first = true,
+    snapAfterResize = false,
     last = 0,
     clock = 0,
     request = 0,
     frameCount = 0,
-    frameTime = 0
+    frameTime = 0,
+    quality = 1,
+    width = 0,
+    height = 0
+  function setResolution() {
+    // Keep retina screens inside a two-megapixel budget.
+    const ratio = Math.min(devicePixelRatio, 1.65, Math.sqrt(2_000_000 / (width * height)))
+    renderer.setDrawingBufferSize(width, height, ratio * quality)
+  }
+  function schedule() {
+    if (!request && !document.hidden && !disposed) request = requestAnimationFrame(render)
+  }
   function resize() {
     const w = host.clientWidth,
       h = host.clientHeight
-    if (!w || !h) return
+    if (!w || !h || (w === width && h === height)) return
+    width = w
+    height = h
     narrow = w / h < 0.83
     camera.aspect = w / h
     camera.updateProjectionMatrix()
-    renderer.setSize(w, h)
+    setResolution()
     world.resize(narrow)
+    if (!first && !request) {
+      snapAfterResize = true
+      last = 0
+      schedule()
+    }
   }
   const observer = new ResizeObserver(resize)
   observer.observe(host)
   resize()
+  let shadowDistance = -Infinity,
+    shadowTime = -Infinity
   function render(now: number) {
+    request = 0
     if (disposed || document.hidden) return
     const elapsed = last ? Math.max(0, (now - last) / 1000) : 0
     const dt = Math.min(0.12, elapsed)
@@ -270,27 +295,51 @@ export function mountDrive(
       pos.set(-0.55 + Math.sin(clock * 8) * v * 0.027, 1.57 + v * 0.32, 4.95 + Math.min(1, v) * 0.4)
       nextTarget.set(0, 0.66, -3.1)
     }
-    const a = first ? 1 : 1 - Math.exp(-snap * dt)
+    const a = first || snapAfterResize ? 1 : 1 - Math.exp(-snap * dt)
     camera.position.lerp(pos, a)
     target.lerp(nextTarget, a)
     camera.lookAt(target)
     camera.fov = T.MathUtils.lerp(camera.fov, lens, a)
     camera.updateProjectionMatrix()
     sky.position.copy(camera.position)
-    if (!first) reflectDistrict(district)
-    renderer.render(scene, camera)
-    first = false
-    if (elapsed > 0 && frameCount < 65) {
-      frameTime += dt
-      frameCount++
-      if (frameCount === 65 && frameTime / frameCount > 0.034) renderer.setPixelRatio(Math.min(1, maxRatio))
+    reflectDistrict(district)
+    // Parked shadows are static. During the drive refresh them as the road moves,
+    // and keep following the moving arm during the final window shot.
+    if (
+      Math.abs(distance - shadowDistance) > 0.12 ||
+      ((phase === 'window' || phase === 'sign') && clock - shadowTime > 0.12)
+    ) {
+      renderer.shadowMap.needsUpdate = true
+      shadowDistance = distance
+      shadowTime = clock
     }
-    request = requestAnimationFrame(render)
+    renderer.render(scene, camera)
+    snapAfterResize = false
+    first = false
+    if (elapsed > 0 && elapsed < 0.3) {
+      frameTime += elapsed
+      if (++frameCount === 60) {
+        const average = frameTime / frameCount
+        const next =
+          average > 0.037
+            ? Math.max(0.65, quality - 0.15)
+            : average < 0.019
+              ? Math.min(1, quality + 0.05)
+              : quality
+        if (next !== quality) {
+          quality = next
+          setResolution()
+        }
+        frameTime = frameCount = 0
+      }
+    }
+    // The final portrait is stationary. Music and the DOM video have their own clocks.
+    if (phase !== 'contact' || time < 1) schedule()
   }
   function visibility() {
     cancelAnimationFrame(request)
-    last = 0
-    if (!document.hidden) request = requestAnimationFrame(render)
+    last = request = 0
+    schedule()
   }
   function lost(e: Event) {
     e.preventDefault()
@@ -308,11 +357,11 @@ export function mountDrive(
     vehicle.reflective.forEach((material) => {
       material.envMap = null
     })
-    probeMap.dispose()
-    localReflection?.dispose()
-    prefilter.dispose()
+    scene.environment = null
+    ownedReflections.forEach((texture) => texture.dispose())
+    skyTexture.dispose()
+    world.dispose()
     disposeMeshes(scene)
-    environment?.dispose()
     renderer.dispose()
     renderer.domElement.remove()
   }

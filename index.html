@@ -1,16 +1,33 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="shortcut icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#164844" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Changa+One:ital@0;1&display=swap" rel="stylesheet">
-    <script defer src="https://cloud.umami.is/script.js" data-website-id="dc25ef35-5c78-4a13-a268-54ad1cd61f9f"></script>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <style>
+      @media (prefers-reduced-motion: no-preference) {
+        html.drive-cover { background: #164844 url('/drive/parked-landscape.webp') center / cover no-repeat fixed; }
+        html.drive-cover .drive { background: transparent; }
+      }
+      @media (prefers-reduced-motion: no-preference) and (max-aspect-ratio: 83/100) {
+        html.drive-cover { background-image: url('/drive/parked-portrait.webp'); }
+      }
+    </style>
+    <script>
+      if (location.pathname === '/' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.documentElement.classList.add('drive-cover')
+        const model = document.createElement('link')
+        model.rel = 'preload'
+        model.as = 'fetch'
+        model.crossOrigin = 'anonymous'
+        model.href = '/drive/camry-hybrid-2016.glb'
+        document.head.append(model)
+      }
+    </script>
+    <script async src="https://cloud.umami.is/script.js" data-website-id="dc25ef35-5c78-4a13-a268-54ad1cd61f9f"></script>
     <meta name="description" content="Drive through Yaseen Halabi’s journey as a product engineer, from the cornfields of Champaign to San Francisco." />
     <title>Yaseen Halabi [portfolio]</title>
   </head>

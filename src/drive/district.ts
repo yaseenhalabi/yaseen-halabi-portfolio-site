@@ -51,12 +51,13 @@ export class District {
     this.dummy.quaternion.setFromUnitVectors(up, v2.normalize())
     this.record(square ? box : pole, mat)
   }
-  finish() {
+  finish(castsShadows = true) {
     this.batches.forEach((gs, mat) =>
       gs.forEach((transforms, geo) => {
         const m = new T.InstancedMesh(geo, mat, transforms.length)
         transforms.forEach((t, i) => m.setMatrixAt(i, t))
-        m.castShadow = transforms.length < 1200
+        m.matrixAutoUpdate = false
+        m.castShadow = castsShadows && transforms.length < 1200
         m.receiveShadow = true
         m.computeBoundingSphere()
         this.group.add(m)

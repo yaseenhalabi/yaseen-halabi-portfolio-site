@@ -166,6 +166,7 @@ export function createCar(body: T.Group) {
   const rig = new T.Group()
   rig.add(car)
   for (const wheel of wheels) rig.attach(wheel)
+  let lastPose = -1
   let previousSpeed = 0
   function update(j: Journey, clock: number, dt: number) {
     const acceleration = dt > 0 ? (j.speed - previousSpeed) / dt : 0
@@ -176,19 +177,22 @@ export function createCar(body: T.Group) {
     wheels.forEach((w) => (w.rotation.x -= (dt * j.speed) / 0.332))
     const ending =
       j.phase === 'contact' ? 1 : j.phase === 'window' ? T.MathUtils.smoothstep(j.time, 0.5, 3.1) : 0
-    driver.position.set(-0.455 - ending * 0.262, 1.01 + ending * 0.115, -0.22 + ending * 0.15)
-    driver.rotation.z = ending * 0.37
-    head.position.set(-ending * 0.077, 0.027, 0)
-    head.rotation.y = -Math.PI + ending * 1.29
-    head.rotation.x = -ending * 0.16
-    shoulder.set(-0.595 - ending * 0.212, 0.94 + ending * 0.135, -0.19 + ending * 0.14)
-    elbow.set(-0.68 - ending * 0.3, 0.78 + ending * 0.195, -0.28 + ending * 0.16)
-    wrist.set(-0.5 - ending * 0.52, 0.8 + ending * 0.153, -0.57 + ending * 0.22)
-    limb(upperArm, upper, shoulder, elbow)
-    limb(forearm, lowerArm, elbow, wrist)
-    joint.position.copy(elbow)
-    hand.position.copy(wrist)
-    hand.rotation.x = -0.25
+    if (lastPose !== ending) {
+      lastPose = ending
+      driver.position.set(-0.455 - ending * 0.262, 1.01 + ending * 0.115, -0.22 + ending * 0.15)
+      driver.rotation.z = ending * 0.37
+      head.position.set(-ending * 0.077, 0.027, 0)
+      head.rotation.y = -Math.PI + ending * 1.29
+      head.rotation.x = -ending * 0.16
+      shoulder.set(-0.595 - ending * 0.212, 0.94 + ending * 0.135, -0.19 + ending * 0.14)
+      elbow.set(-0.68 - ending * 0.3, 0.78 + ending * 0.195, -0.28 + ending * 0.16)
+      wrist.set(-0.5 - ending * 0.52, 0.8 + ending * 0.153, -0.57 + ending * 0.22)
+      limb(upperArm, upper, shoulder, elbow)
+      limb(forearm, lowerArm, elbow, wrist)
+      joint.position.copy(elbow)
+      hand.position.copy(wrist)
+      hand.rotation.x = -0.25
+    }
     const open =
       j.phase === 'contact' ? 1 : j.phase === 'window' ? T.MathUtils.smoothstep(j.time, 0, 1.25) : 0
     pane.morphTargetInfluences![0] = open
@@ -201,6 +205,7 @@ export function createCar(body: T.Group) {
       f.position.z = tailpipe.z + length / 2
     })
     smoke.visible = j.phase !== 'parked'
+    if (!smoke.visible) return
     for (let i = 0; i < 14; i++) {
       const p = (clock * 0.92 + i / 14) % 1
       dummy.position.set(

@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Changa One";
+  src: url("./assets/changa-one.woff2") format("woff2");
+  font-display: swap;
+}
 .changa-one-regular {
   font-family: "Changa One", sans-serif;
   font-weight: 400;

@@ -3,7 +3,7 @@ import type { Journey, Phase } from './journey'
 // A combustion waveform supplies the firing pulses. Filtered noise supplies tires,
 // wind, and exhaust, so their pitch and envelopes can follow the simulation clock.
 export class DriveAudio {
-  music = new Audio('/drive/ready-to-fly.mp3')
+  music = new Audio()
   context?: AudioContext
   private master?: GainNode
   private motor?: OscillatorNode
@@ -15,13 +15,14 @@ export class DriveAudio {
   private noise?: AudioBuffer
   private pan?: StereoPannerNode
   private lastJoint = -1
+  private nextEnvelope = 0
   private active = false
   private parked = false
   private lastPhase: Phase = 'parked'
   muted = true
 
   constructor() {
-    this.music.preload = 'metadata'
+    this.music.preload = 'none'
     this.music.volume = 0.45
   }
   private build() {
@@ -74,7 +75,8 @@ export class DriveAudio {
   }
   async start(enabled: boolean) {
     this.active = true
-    this.music.currentTime = 50
+    // The first MP3 frame is already at the requested 0:50 cue.
+    this.music.src = '/drive/ready-to-fly-from-50.mp3'
     await this.setMuted(!enabled)
     this.visibility(document.hidden)
   }
@@ -119,7 +121,8 @@ export class DriveAudio {
   update(j: Journey) {
     if (!this.context || !this.active) return
     const phase = j.phase
-    if (phase !== this.lastPhase) {
+    const changed = phase !== this.lastPhase
+    if (changed) {
       if (phase === 'race') this.cue(j.chapter ? 240 : 30, j.chapter ? 54 : 85, 0.45, 0.22, 'sawtooth')
       if (phase === 'sign') this.cue(330, 45, 0.7, 0.12, 'sine')
       if (phase === 'brake') {
@@ -135,6 +138,8 @@ export class DriveAudio {
     }
     this.lastJoint = joint
     const t = this.context.currentTime
+    if (!changed && t < this.nextEnvelope) return
+    this.nextEnvelope = t + 1 / 30
     const v = Math.min(1, j.speed / 210)
     const slow = phase === 'sign'
     const gear = phase === 'race' ? (j.time * (1.1 + j.chapter * 0.15)) % 1 : 0

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Volume2, VolumeX } from 'lucide-react'
 import { Journey, stops } from './drive/journey'
 import { DriveAudio } from './drive/audio'
-import './App.css'
 import './drive.css'
 
 function Timeline() {
@@ -32,8 +31,7 @@ function App() {
   const audio = useRef<DriveAudio | null>(null)
   const [, refresh] = useState(0),
     [j] = useState(() => new Journey(() => refresh((n) => n + 1)))
-  const [ready, setReady] = useState(false),
-    [muted, setMuted] = useState(false)
+  const [muted, setMuted] = useState(false)
   const [fallback, setFallback] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const phase = j.phase,
     started = phase !== 'parked'
@@ -46,11 +44,14 @@ function App() {
     return () => pref.removeEventListener('change', change)
   }, [])
   useEffect(() => {
-    if (fallback || !host.current) return
+    if (fallback || !host.current) {
+      document.documentElement.classList.remove('drive-cover')
+      return
+    }
+    document.documentElement.classList.add('drive-cover')
     let active = true,
       dispose: (() => void) | undefined
-    const sound = new DriveAudio()
-    audio.current = sound
+    const sound = (audio.current ??= new DriveAudio())
     const fail = () => {
       if (active) setFallback(true)
     }
@@ -75,7 +76,7 @@ function App() {
           },
           fail,
         )
-        setReady(true)
+        document.documentElement.classList.remove('drive-cover')
       })
       .catch(fail)
     function visibility() {
@@ -86,6 +87,7 @@ function App() {
     }
     document.addEventListener('visibilitychange', visibility)
     return () => {
+      document.documentElement.classList.remove('drive-cover')
       active = false
       dispose?.()
       sound.close()
@@ -95,7 +97,8 @@ function App() {
   }, [j, fallback])
   const drive = useCallback(() => {
     if (j.phase === 'parked') {
-      void audio.current?.start(!muted).catch(() => setMuted(true))
+      const sound = (audio.current ??= new DriveAudio())
+      void sound.start(!muted).catch(() => setMuted(true))
       if (video.current) {
         video.current.playbackRate = 0.25
         void video.current.play().catch(() => {})
@@ -105,7 +108,7 @@ function App() {
     j.press(performance.now())
   }, [j, muted])
   useEffect(() => {
-    if (!ready || fallback) return
+    if (fallback) return
     function key(e: KeyboardEvent) {
       if (e.code !== 'Space' || e.altKey || e.ctrlKey || e.metaKey) return
       // Preserve native activation of secondary controls when they have focus.
@@ -120,7 +123,7 @@ function App() {
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [drive, ready, fallback])
+  }, [drive, fallback])
   if (fallback) return <Timeline />
   return (
     <main className={'drive ' + (started ? 'is-driving' : 'is-parked') + ' phase-' + phase}>
@@ -142,7 +145,7 @@ function App() {
         muted
         playsInline
         loop
-        preload="metadata"
+        preload="none"
         hidden={!started}
       />
       <button
@@ -158,8 +161,8 @@ function App() {
         {muted ? <VolumeX /> : <Volume2 />}
       </button>
       <div className="drive-controls" inert={phase !== 'parked' && phase !== 'sign'}>
-        <button className="drive-key" data-drive-action disabled={!ready} onClick={drive}>
-          <span className="key-face">{ready ? 'Press space' : 'Loading drive…'}</span>
+        <button className="drive-key" data-drive-action onClick={drive}>
+          <span className="key-face">Press space</span>
         </button>
       </div>
       {phase === 'sign' && (

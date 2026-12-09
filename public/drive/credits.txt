@@ -5,7 +5,7 @@ Sky: Kloofendal 48d Partly Cloudy (Pure Sky), Poly Haven (CC0).
 https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
 
 Instrument Serif is distributed under the SIL Open Font License.
-See font-license.txt.
+See font-license.txt. Changa One by Eduardo Tunni is distributed under the SIL Open Font License (changa-license.txt).
 
 Black 2016 Toyota Camry Hybrid: custom sedan mesh modeled for this drive from the supplied reference. Toyota and Camry are trademarks of Toyota.
 Headlamp lens texture adapted from “2016 Toyota Camry XLE, Front Right, 09-19-2021” by Elise240SX. Cropped and rectified. Texture distributed under CC BY-SA 4.0.
