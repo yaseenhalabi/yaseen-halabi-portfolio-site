@@ -537,6 +537,8 @@ export function createWorld() {
   farm.group.add(fieldEdge.finish())
   world.add(farm.finish())
   const boundaries = [20, 64, 132, 254, 421, 700, 1100]
+  // Raise the next skyline during the approach to the preceding sign, while it is still on the horizon.
+  const revealStarts = marks.map((_, i) => T.MathUtils.lerp(marks[i - 2] ?? 0, marks[i - 1] ?? 0, 0.45))
   for (let i = 0; i < 6; i++) {
     const d = new District(),
       begin = boundaries[i],
@@ -833,24 +835,30 @@ export function createWorld() {
       s.material.needsUpdate = true
     })
   }
+  function arrival(distance: number, district: number) {
+    // Leave room for the car to roll past the preceding sign during its ten-second pause.
+    return T.MathUtils.smoothstep(distance, marks[district - 1] + 4, boundaries[district])
+  }
   function update(distance: number, clock: number) {
     breeze.value = clock
-    const white = T.MathUtils.smoothstep(distance, 700, 935)
+    const londonArrival = arrival(distance, 2)
+    const campusArrival = arrival(distance, 3)
+    const coastArrival = arrival(distance, 4)
+    const white = arrival(distance, 5)
+    const london = londonArrival * (1 - campusArrival)
+    const dusk = campusArrival * (1 - coastArrival)
+    const coast = coastArrival * (1 - white)
     paper.value = white
-    wet.value = T.MathUtils.smoothstep(distance, 117, 157) * (1 - T.MathUtils.smoothstep(distance, 232, 269))
+    wet.value = london
     farm.group.visible = distance < 91
     districts.forEach((g, i) => {
-      const start = boundaries[i]
-      g.visible = distance > start - (i === 0 ? 70 : i === 5 ? 50 : 26) && distance < boundaries[i + 1] + 38
-      if (g.visible) {
-        g.scale.y =
-          i === 0
-            ? 1
-            : T.MathUtils.smoothstep(distance, start - (i === 5 ? 50 : 26), start + 5) * 0.997 + 0.003
-      }
+      const height = i === 0 ? 1 : T.MathUtils.smoothstep(distance, revealStarts[i], marks[i - 1])
+      g.visible = height > 0 && distance < boundaries[i + 1] + 38
+      if (g.visible) g.scale.y = Math.max(0.003, height)
     })
     for (let i = 0; i < signs.length; i++)
       signs[i].parent!.visible = Math.abs(distance - (i === 5 ? marks[5] + 88 : marks[i])) < 100
+    return { london, dusk, coast, white, district: boundaries.findIndex((start) => distance < start) }
   }
   return { world, update, resize }
 }

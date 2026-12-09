@@ -115,21 +115,7 @@ export function mountDrive(
   const prefilter = new T.PMREMGenerator(renderer)
   let localReflection: ReturnType<T.PMREMGenerator['fromCubemap']> | undefined
   let lastDistrict = -1
-  function reflectDistrict(distance: number) {
-    const district =
-      distance < 58
-        ? 0
-        : distance < 91
-          ? 1
-          : distance < 163
-            ? 2
-            : distance < 284
-              ? 3
-              : distance < 490
-                ? 4
-                : distance < 850
-                  ? 5
-                  : 6
+  function reflectDistrict(district: number) {
     if (district === lastDistrict || !environment) return
     lastDistrict = district
     vehicle.car.visible = false
@@ -220,17 +206,12 @@ export function mountDrive(
       mark.position.y = 0.017
       mark.position.z = 1.32 + length / 2
     }
-    world.update(distance, clock)
+    const { london, dusk, coast, white, district } = world.update(distance, clock)
     world.world.position.set(0, -terrain(distance), distance)
     vehicle.car.rotation.x = Math.atan2(terrain(distance + 1) - terrain(distance - 1), 2)
     shadow.rotation.x = -Math.PI / 2 + vehicle.car.rotation.x
     vehicle.car.position.y = 0.009
     vehicle.update(j, clock, dt)
-    const dusk = T.MathUtils.smoothstep(distance, 249, 300) * (1 - T.MathUtils.smoothstep(distance, 393, 443))
-    const white = T.MathUtils.smoothstep(distance, 700, 935)
-    const coast = T.MathUtils.smoothstep(distance, 410, 475) * (1 - white)
-    const london =
-      T.MathUtils.smoothstep(distance, 122, 157) * (1 - T.MathUtils.smoothstep(distance, 233, 263))
     zenith
       .set(0x2477ca)
       .lerp(color.set(0x397fab), london)
@@ -296,7 +277,7 @@ export function mountDrive(
     camera.fov = T.MathUtils.lerp(camera.fov, lens, a)
     camera.updateProjectionMatrix()
     sky.position.copy(camera.position)
-    if (!first) reflectDistrict(distance)
+    if (!first) reflectDistrict(district)
     renderer.render(scene, camera)
     first = false
     if (elapsed > 0 && frameCount < 65) {
