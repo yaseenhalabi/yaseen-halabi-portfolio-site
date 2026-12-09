@@ -631,16 +631,24 @@ export function createWorld(initialNarrow: boolean) {
         )
       }
       if (length > 5 || j % 3 === 0) {
-        d.put(box, iron, x, railY - 0.64, z, 6.14, 0.42, 0.36, yaw)
+        const postOffset = 2.91
+        const overRoad = Math.abs(x) < 2 * postOffset
+        // Crossing supports line up with the curbs and leave the walking paths clear.
+        // Extend the crossbeam over the outside curb to carry the track through the bend.
+        const postCenterX = overRoad ? 0 : x
+        const acrossX = overRoad ? 1 : -dz,
+          acrossZ = overRoad ? 0 : dx
+        const beamWidth = 2 * postOffset + 0.32 + Math.abs(x - postCenterX)
+        d.put(box, iron, (x + postCenterX) / 2, railY - 0.64, z, beamWidth, 0.42, 0.36, overRoad ? 0 : yaw)
         for (const side of [-1, 1]) {
-          const xx = x - dz * side * 2.91,
-            zz = z + dx * side * 2.91
+          const xx = postCenterX + side * acrossX * postOffset,
+            zz = z + side * acrossZ * postOffset
           d.block(stone, xx, 0.14, zz, 0.56, 0.43, 0.57)
           d.block(iron, xx, (railY - 0.44) / 2, zz, 0.27, railY - 0.74, 0.31)
           d.beam(
             iron,
             [xx, railY - 1.77, zz],
-            [x - dz * side * 1.65, railY - 0.62, z + dx * side * 1.65],
+            [xx - side * acrossX * 1.26, railY - 0.62, zz - side * acrossZ * 1.26],
             0.16,
             true,
           )
