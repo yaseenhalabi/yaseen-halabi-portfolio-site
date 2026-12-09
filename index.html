@@ -8,12 +8,44 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#164844" />
     <style>
-      @media (prefers-reduced-motion: no-preference) {
-        html.drive-cover { background: #164844 url('/drive/parked-landscape.webp') center / cover no-repeat fixed; }
-        html.drive-cover .drive { background: transparent; }
+      /* Hallmark · existing portfolio · component: the parked scene coming into focus */
+      /* The white bar stays sharp over a compressed capture of the same camera view. */
+      /* Hallmark · waive 7b · pure white is confined to the progress indicator · The requested white bar stays visible over the blurred drive */
+      :root {
+        --loading-shade: #afb2b5;
+        --loading-track: rgb(255 255 255 / 32%);
+        --loading-fill: #fff;
       }
-      @media (prefers-reduced-motion: no-preference) and (max-aspect-ratio: 83/100) {
-        html.drive-cover { background-image: url('/drive/parked-portrait.webp'); }
+      #drive-loading { display: none; }
+      .drive-cover #drive-loading {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: grid;
+        place-items: center;
+        background: var(--loading-shade) url('/src/assets/loading-landscape.webp') center / cover no-repeat;
+        background-blend-mode: multiply;
+      }
+      @media (max-aspect-ratio: 83/100) {
+        .drive-cover #drive-loading { background-image: url('/src/assets/loading-portrait.webp'); }
+      }
+      #drive-loading::before, #drive-loading::after {
+        content: '';
+        grid-area: 1 / 1;
+        width: min(52vw, 224px);
+        height: 4px;
+        border-radius: 2px;
+        background: var(--loading-track);
+      }
+      #drive-loading::after {
+        background: var(--loading-fill);
+        transform: scaleX(var(--loaded, 0.02));
+        transform-origin: left;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        #drive-loading::after { transition: transform 120ms ease-out; }
+        #drive-loading[data-ready] { animation: reveal-drive 140ms ease-out 100ms forwards; }
+        @keyframes reveal-drive { to { opacity: 0; } }
       }
     </style>
     <script>
@@ -32,58 +64,9 @@
     <title>Yaseen Halabi [portfolio]</title>
   </head>
   <body>
-    <style>
-      #drive-loading:not([hidden]) {
-        position: fixed;
-        inset: 0;
-        z-index: 9999;
-        display: grid;
-        place-items: center;
-        overflow: hidden;
-        background: #000;
-      }
-      .loading-track {
-        width: min(180px, 48vw);
-        height: 4px;
-        overflow: hidden;
-        border-radius: 2px;
-        background: rgb(255 255 255 / 30%);
-      }
-      .loading-track::after {
-        content: "";
-        display: block;
-        height: 100%;
-        background: white;
-        transform-origin: left;
-        animation: fill-loading-bar 1.5s linear both;
-      }
-      @keyframes fill-loading-bar {
-        from { transform: scaleX(0); }
-        to { transform: scaleX(1); }
-      }
-    </style>
-    <div id="drive-loading" role="status" aria-label="Loading drive" hidden>
-      <div class="loading-track"></div>
+    <div id="root">
+      <div id="drive-loading" role="progressbar" aria-label="Loading drive" aria-valuemin="0" aria-valuemax="100" aria-valuenow="2"></div>
     </div>
-    <div id="root"></div>
-    <script>
-      const loader = document.getElementById('drive-loading')
-      if (location.pathname === '/' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        const root = document.getElementById('root')
-        root.inert = true
-        loader.hidden = false
-        const mounted = new MutationObserver(finishLoading)
-        function finishLoading() {
-          mounted.disconnect()
-          loader.remove()
-          root.inert = false
-        }
-        mounted.observe(root, { childList: true })
-        loader.addEventListener('animationend', finishLoading, { once: true })
-      } else {
-        loader.remove()
-      }
-    </script>
     <noscript><main><h1>Yaseen Halabi</h1><p>Product Engineer</p><ol>
       <li>I came to Champaign to study computer science at UIUC.</li>
       <li>In Chicago, I joined Pathlit as a founding engineer during freshman year.</li>

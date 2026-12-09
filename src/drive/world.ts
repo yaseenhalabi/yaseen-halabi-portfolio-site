@@ -212,7 +212,7 @@ function signTexture(i: number, narrow: boolean) {
       }
   })
 }
-export function createWorld(initialNarrow: boolean) {
+export function createWorld(initialNarrow: boolean, manager: T.LoadingManager) {
   const world = new T.Group(),
     rng = seeded(12097),
     districts: T.Group[] = []
@@ -243,7 +243,7 @@ export function createWorld(initialNarrow: boolean) {
   function facadeAt(i: number) {
     return (cachedFacades[i] ??= facades[i]())
   }
-  const textureLoader = new T.TextureLoader()
+  const textureLoader = new T.TextureLoader(manager)
   function surfaceMap(file: string, repeatX: number, repeatY: number, color = true) {
     const tex = textureLoader.load('/drive/' + file)
     tex.colorSpace = color ? T.SRGBColorSpace : T.NoColorSpace
@@ -374,7 +374,7 @@ export function createWorld(initialNarrow: boolean) {
        transformed.z += position.y * position.y * .011 * sin(prairieTime + stalk.z * .35);`,
       )
   }
-  const elmMap = new T.TextureLoader().load('/drive/elm.webp')
+  const elmMap = textureLoader.load('/drive/elm.webp')
   elmMap.colorSpace = T.SRGBColorSpace
   const canopy = new T.MeshStandardMaterial({
     map: elmMap,
@@ -1105,19 +1105,12 @@ export function createWorld(initialNarrow: boolean) {
     districts.push(g)
   }
   buildDistrict(0)
-  // Stage only the upcoming skyline while the current district is visible.
-  let pendingBuild = 0
-  function prepareDistrict(distance: number) {
-    const i = districts.length
-    if (i === stops.length + 1) return
-    if (distance > revealStarts[i]) {
-      buildDistrict(i)
-    } else if (!pendingBuild && distance + 18 >= revealStarts[i]) {
-      pendingBuild = window.setTimeout(() => {
-        pendingBuild = 0
-        if (districts.length === i) buildDistrict(i)
-      }, 0)
-    }
+  // Prepare one district per frame behind the loading screen. Visibility still
+  // follows the car, but entering a new city no longer starts a download or build.
+  function prepareNextDistrict() {
+    const count = stops.length + 1
+    if (districts.length < count) buildDistrict(districts.length)
+    return districts.length / count
   }
   let narrowSigns = initialNarrow
   const posts = solid(0x858d83, 0.5, 0.45),
@@ -1171,7 +1164,6 @@ export function createWorld(initialNarrow: boolean) {
     return T.MathUtils.smoothstep(distance, marks[district - 1] + 4, boundaries[district])
   }
   function update(distance: number, clock: number, walkTime = clock) {
-    prepareDistrict(distance)
     breeze.value = clock
     const londonArrival = arrival(distance, 2)
     const campusArrival = arrival(distance, 3)
@@ -1207,8 +1199,8 @@ export function createWorld(initialNarrow: boolean) {
     world,
     update,
     resize,
+    prepareNextDistrict,
     dispose: () => {
-      clearTimeout(pendingBuild)
       walkers.forEach((crowd) => crowd.dispose())
     },
   }

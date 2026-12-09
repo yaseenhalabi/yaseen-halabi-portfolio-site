@@ -22,7 +22,9 @@ export class DriveAudio {
   muted = true
 
   constructor() {
-    this.music.preload = 'none'
+    this.music.preload = 'auto'
+    // Buffer the cut at 0:50 while the scene loads. Play only on the drive gesture.
+    this.music.src = '/drive/ready-to-fly-from-50.mp3'
     this.music.volume = 0.45
   }
   private build() {
@@ -75,8 +77,6 @@ export class DriveAudio {
   }
   async start(enabled: boolean) {
     this.active = true
-    // The first MP3 frame is already at the requested 0:50 cue.
-    this.music.src = '/drive/ready-to-fly-from-50.mp3'
     await this.setMuted(!enabled)
     this.visibility(document.hidden)
   }

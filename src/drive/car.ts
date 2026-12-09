@@ -6,11 +6,23 @@ import { bar, box, canvasMap, piece, solid, sphere } from './geometry'
 import type { Journey } from './journey'
 import driverAvatarUrl from '../assets/driver-avatar.glb?url'
 
-export async function loadCarBody() {
+export async function loadCarBody(onProgress: (fraction: number) => void) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  const progress = [0, 0]
+  async function model(url: string, index: number) {
+    const report = (fraction: number) => {
+      progress[index] = fraction
+      onProgress((progress[0] + progress[1]) / 2)
+    }
+    const result = await loader.loadAsync(url, (event) => {
+      if (event.lengthComputable && event.total > 0) report(0.9 * Math.min(1, event.loaded / event.total))
+    })
+    report(1)
+    return result
+  }
   const [car, portrait] = await Promise.all([
-    loader.loadAsync('/drive/camry-hybrid-2016.glb'),
-    loader.loadAsync(driverAvatarUrl),
+    model('/drive/camry-hybrid-2016.glb', 0),
+    model(driverAvatarUrl, 1),
   ])
   portrait.scene.name = 'DriverHead'
   car.scene.add(portrait.scene)
@@ -173,7 +185,7 @@ export function createCar(body: T.Group) {
       neck.position.x = -ending * 0.022
       head.position.set(-ending * 0.053, 0.027, 0)
       head.rotation.y = -Math.PI + ending * 1.37
-      head.rotation.x = -ending * 0.50
+      head.rotation.x = -ending * 0.5
       shoulder.set(-0.595 - ending * 0.212, 0.94 + ending * 0.135, -0.19 + ending * 0.14)
       elbow.set(-0.68 - ending * 0.3, 0.78 + ending * 0.195, -0.28 + ending * 0.16)
       wrist.set(-0.5 - ending * 0.52, 0.8 + ending * 0.153, -0.57 + ending * 0.22)

@@ -3,7 +3,7 @@ import { loadReflection } from './reflections'
 import { createCar } from './car'
 export { loadCarBody } from './car'
 import { canvasMap } from './geometry'
-import { brakeSeconds, lenses, marks, type Journey } from './journey'
+import { brakeSeconds, lenses, marks, stops, type Journey } from './journey'
 import { createWorld, terrain } from './world'
 
 export function mountDrive(
@@ -12,6 +12,7 @@ export function mountDrive(
   j: Journey,
   onFrame: (dt: number) => void,
   onFailure: () => void,
+  onLoading: (fraction: number) => void,
 ) {
   const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
   renderer.toneMapping = T.NeutralToneMapping
@@ -23,7 +24,24 @@ export function mountDrive(
   renderer.domElement.setAttribute('aria-hidden', 'true')
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(45, 1, 0.045, 340)
-  const world = createWorld(host.clientWidth / host.clientHeight < 0.83),
+  let districtsPrepared = 0,
+    texturesLoaded = 0,
+    texturesSettled = false,
+    reportedReady = false
+  const reportLoading = () => onLoading(0.35 * districtsPrepared + 0.6 * texturesLoaded)
+  const manager = new T.LoadingManager(
+    () => {
+      texturesSettled = true
+    },
+    (_, loaded, total) => {
+      texturesLoaded = loaded / total
+      if (!reportedReady) reportLoading()
+    },
+  )
+  manager.onStart = () => {
+    texturesSettled = false
+  }
+  const world = createWorld(host.clientWidth / host.clientHeight < 0.83, manager),
     vehicle = createCar(body)
   scene.add(world.world, vehicle.car)
   scene.environmentIntensity = 0.56
@@ -93,7 +111,7 @@ export function mountDrive(
   sky.renderOrder = 10
   scene.add(sky)
   let disposed = false
-  const skyTexture = new T.TextureLoader().load('/drive/prairie-sky.webp', () => {
+  const skyTexture = new T.TextureLoader(manager).load('/drive/prairie-sky.webp', () => {
     skyMat.uniforms.loaded.value = 1
   })
   skyTexture.colorSpace = T.SRGBColorSpace
@@ -104,7 +122,7 @@ export function mountDrive(
   function reflection(index: number) {
     let pending = reflections.get(index)
     if (!pending) {
-      pending = loadReflection(index < 0 ? 'global' : String(index))
+      pending = loadReflection(index < 0 ? 'global' : String(index), manager)
         .then((texture) => {
           if (disposed) {
             texture.dispose()
@@ -132,9 +150,10 @@ export function mountDrive(
         material.envMap = texture
         material.envMapIntensity = 1.12
       })
-      if (district < 6) void reflection(district + 1)
     })
   }
+  reflectDistrict(0)
+  for (let district = 1; district <= stops.length + 1; district++) void reflection(district)
   const shade = canvasMap(128, 128, (c) => {
     const g = c.createRadialGradient(64, 64, 4, 64, 64, 64)
     g.addColorStop(0, 'rgba(15,12,10,.87)')
@@ -212,6 +231,10 @@ export function mountDrive(
   function render(now: number) {
     request = 0
     if (disposed || document.hidden) return
+    if (districtsPrepared < 1) {
+      districtsPrepared = world.prepareNextDistrict()
+      reportLoading()
+    }
     const elapsed = last ? Math.max(0, (now - last) / 1000) : 0
     const dt = Math.min(0.12, elapsed)
     last = now
@@ -317,6 +340,10 @@ export function mountDrive(
       shadowTime = clock
     }
     renderer.render(scene, camera)
+    if (!reportedReady && districtsPrepared === 1 && texturesSettled) {
+      reportedReady = true
+      onLoading(1)
+    }
     snapAfterResize = false
     first = false
     if (elapsed > 0 && elapsed < 0.3) {

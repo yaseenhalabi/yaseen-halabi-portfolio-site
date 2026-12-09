@@ -6,8 +6,8 @@ const radiance = Uint16Array.from({ length: 256 }, (_, i) =>
   T.DataUtils.toHalfFloat((2 ** ((15 * i) / 255) - 1) / 32),
 )
 
-export async function loadReflection(name: string) {
-  const image = await new T.ImageLoader().loadAsync('/drive/light-' + name + '.webp')
+export async function loadReflection(name: string, manager: T.LoadingManager) {
+  const image = await new T.ImageLoader(manager).loadAsync('/drive/light-' + name + '.webp')
   const canvas = document.createElement('canvas')
   canvas.width = image.width
   canvas.height = image.height
