@@ -224,6 +224,48 @@ body {
   font-size: 2.2rem;
   margin-block: 0.25rem 0.65rem;
 }
+.drive-sign-links:not([hidden]) {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 34px;
+  width: max-content;
+  transform-origin: 0 0;
+  visibility: hidden;
+  pointer-events: none;
+  color: var(--drive-paper);
+  font: 600 42px/1 var(--drive-body);
+}
+.drive-sign-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 80px;
+  pointer-events: auto;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.drive-sign-links a:hover,
+.drive-sign-links a:focus-visible {
+  color: var(--drive-focus);
+}
+.drive-link-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1rem;
+  margin-top: 0.35rem;
+}
+.drive-link-row a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 24px;
+  min-height: 32px;
+}
+.drive-bubble .drive-link-row {
+  font-size: 0.94rem;
+}
 @media (max-width: 600px) {
   .is-parked .drive-heading {
     top: max(3.8rem, env(safe-area-inset-top));
@@ -245,10 +287,12 @@ body {
     right: 0.8rem;
   }
   .drive-bubble {
-    left: 12%;
-    top: 24%;
-    max-width: 82%;
-    padding: 0.85rem 1rem;
+    left: 8.7rem;
+    right: 0.8rem;
+    top: max(5.8rem, 13svh);
+    max-width: max-content;
+    padding: 0.8rem;
+    overflow-wrap: anywhere;
   }
 }
 @media (prefers-reduced-motion: reduce) {

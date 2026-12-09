@@ -8,6 +8,7 @@ import { createWorld, terrain } from './world'
 
 export function mountDrive(
   host: HTMLDivElement,
+  signLinks: HTMLElement,
   body: T.Group,
   j: Journey,
   onFrame: (dt: number) => void,
@@ -186,6 +187,9 @@ export function mountDrive(
     nextTarget = new T.Vector3(),
     pos = new T.Vector3(),
     color = new T.Color()
+  const viewport = new T.Matrix4(),
+    linkToBoard = new T.Matrix4(),
+    linkToScreen = new T.Matrix4()
   let narrow = false,
     first = true,
     snapAfterResize = false,
@@ -211,6 +215,8 @@ export function mountDrive(
     if (!w || !h || (w === width && h === height)) return
     width = w
     height = h
+    // Convert Three's clip coordinates into CSS pixels after the perspective divide.
+    viewport.set(w / 2, 0, 0, w / 2, 0, -h / 2, 0, h / 2, 0, 0, 1, 0, 0, 0, 0, 1)
     narrow = w / h < 0.83
     camera.aspect = w / h
     camera.updateProjectionMatrix()
@@ -340,6 +346,23 @@ export function mountDrive(
       shadowTime = clock
     }
     renderer.render(scene, camera)
+    if (phase === 'sign') {
+      const board = world.signs[chapter]
+      const { width: w, height: h, depth } = board.geometry.parameters
+      // Anchor the DOM links to the footer of the printed face, in texture pixels.
+      const pixel = w / (narrow ? 760 : 1152)
+      linkToBoard.makeScale(pixel, (-pixel * board.scale.x) / board.scale.y, 1)
+      linkToBoard.setPosition(-w / 2 + 50 * pixel, -h * 0.3, depth / 2 + 0.002)
+      linkToScreen
+        .copy(viewport)
+        .multiply(camera.projectionMatrix)
+        .multiply(camera.matrixWorldInverse)
+        .multiply(board.matrixWorld)
+        .multiply(linkToBoard)
+      signLinks.style.transform = `matrix3d(${linkToScreen.elements.join(',')})`
+      // The board passes behind the car during the initial turn of the camera.
+      signLinks.style.visibility = time < 0.55 ? 'hidden' : 'visible'
+    }
     if (!reportedReady && districtsPrepared === 1 && texturesSettled) {
       reportedReady = true
       onLoading(1)

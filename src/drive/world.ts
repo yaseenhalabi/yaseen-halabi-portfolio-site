@@ -1197,6 +1197,7 @@ export function createWorld(initialNarrow: boolean, manager: T.LoadingManager) {
   }
   return {
     world,
+    signs,
     update,
     resize,
     prepareNextDistrict,

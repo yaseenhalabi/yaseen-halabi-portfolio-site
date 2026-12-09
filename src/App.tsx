@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Volume2, VolumeX } from 'lucide-react'
-import { Journey, stops } from './drive/journey'
+import { Journey, profiles, stops, type PortfolioLink } from './drive/journey'
 import { DriveAudio } from './drive/audio'
 import { syncFilm } from './drive/film'
 import './drive.css'
@@ -26,6 +26,27 @@ function waitForMedia(media: HTMLMediaElement, signal: AbortSignal) {
   })
 }
 
+function ExternalLinks({ links }: { links: PortfolioLink[] }) {
+  return links.map(({ label, href }) => (
+    <a key={href} href={href} target="_blank" rel="noopener noreferrer">
+      {label}
+    </a>
+  ))
+}
+
+function Contact() {
+  return (
+    <>
+      <p>
+        Contact me at <a href="mailto:yaseenhalabi@gmail.com">yaseenhalabi@gmail.com</a>.
+      </p>
+      <nav className="drive-link-row" aria-label="Personal profiles">
+        <ExternalLinks links={profiles} />
+      </nav>
+    </>
+  )
+}
+
 function Timeline() {
   return (
     <main className="drive-history">
@@ -37,18 +58,20 @@ function Timeline() {
             <small>{s.city}</small>
             <h2>{s.title}</h2>
             <p>{s.story}</p>
+            <nav className="drive-link-row" aria-label={s.title}>
+              <ExternalLinks links={s.links} />
+            </nav>
           </li>
         ))}
       </ol>
-      <p>
-        Contact me at <a href="mailto:yaseenhalabi@gmail.com">yaseenhalabi@gmail.com</a>.
-      </p>
+      <Contact />
     </main>
   )
 }
 
 function App() {
   const host = useRef<HTMLDivElement>(null),
+    signLinks = useRef<HTMLElement>(null),
     video = useRef<HTMLVideoElement>(null)
   const audio = useRef<DriveAudio | null>(null)
   const [, refresh] = useState(0),
@@ -107,15 +130,16 @@ function App() {
     }
     void import('./drive/scene')
       .then(async ({ mountDrive, loadCarBody, disposeMeshes }) => {
-        if (!active || !host.current) return
+        if (!active || !host.current || !signLinks.current) return
         progress(20)
         const body = await loadCarBody((fraction) => progress(20 + 28 * fraction))
-        if (!active || !host.current) {
+        if (!active || !host.current || !signLinks.current) {
           disposeMeshes(body)
           return
         }
         dispose = mountDrive(
           host.current,
+          signLinks.current,
           body,
           j,
           () => {
@@ -164,7 +188,7 @@ function App() {
       if (
         e.target instanceof HTMLElement &&
         e.target.closest('a,button') &&
-        !e.target.closest('[data-drive-action]')
+        !e.target.closest('[data-drive-action], .drive-sign-links')
       )
         return
       e.preventDefault()
@@ -225,6 +249,14 @@ function App() {
         >
           {muted ? <VolumeX /> : <Volume2 />}
         </button>
+        <nav
+          className="drive-sign-links"
+          ref={signLinks}
+          hidden={phase !== 'sign'}
+          aria-label={stops[j.chapter]?.title}
+        >
+          {phase === 'sign' && <ExternalLinks links={stops[j.chapter].links} />}
+        </nav>
         <div className="drive-controls" inert={phase !== 'parked' && phase !== 'sign'}>
           <button className="drive-prompt" data-drive-action disabled={loading !== null} onClick={drive}>
             [Press Space]
@@ -236,8 +268,8 @@ function App() {
           </div>
         )}
         {phase === 'contact' && (
-          <div className="drive-bubble" role="status">
-            Contact me at <a href="mailto:yaseenhalabi@gmail.com">yaseenhalabi@gmail.com</a>.
+          <div className="drive-bubble" aria-live="polite">
+            <Contact />
           </div>
         )}
       </main>

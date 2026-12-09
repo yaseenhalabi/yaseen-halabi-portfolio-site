@@ -1,29 +1,45 @@
+export type PortfolioLink = { label: string; href: string }
+
+export const profiles: PortfolioLink[] = [
+  { label: 'GitHub', href: 'https://github.com/yaseenhalabi' },
+  { label: 'LinkedIn', href: 'https://www.linkedin.com/in/yaseenhalabi/' },
+  { label: 'X', href: 'https://x.com/yazinhal' },
+]
+
 export const stops = [
   {
     city: 'Champaign',
     title: 'University of Illinois',
+    links: [{ label: 'illinois.edu', href: 'https://illinois.edu/' }],
     story: 'I came to Champaign, Illinois, to study computer science at UIUC.',
   },
   {
     city: 'Chicago',
     title: 'Pathlit',
+    links: [{ label: 'pathlit.com', href: 'https://pathlit.com/' }],
     story: 'Freshman year, I joined Pathlit in Chicago as one of its founding engineers.',
   },
   {
     city: 'London',
     title: 'Zymbly',
+    links: [{ label: 'zymbly.com', href: 'https://zymbly.com/' }],
     story:
       'I moved to London as Zymbly’s sole founding engineer. I helped land our first contracts and our first customer. Zymbly got into YC after I left.',
   },
   {
     city: 'Champaign',
     title: 'Delay & EventsAtUIUC',
+    links: [
+      { label: 'trydelay.app', href: 'https://trydelay.app/' },
+      { label: 'eventsatuiuc.com', href: 'https://eventsatuiuc.com/' },
+    ],
     story:
       'Back in Champaign, I built Delay. It reached 12,000 downloads and 400 paying subscribers. I also built EventsAtUIUC, which reached 10,000 page views.',
   },
   {
     city: 'San Francisco',
     title: 'Arcade',
+    links: [{ label: 'arcade.software', href: 'https://arcade.software/' }],
     story: 'I moved to San Francisco to become Arcade’s first intern and a Kleiner Perkins Fellow.',
   },
 ]
