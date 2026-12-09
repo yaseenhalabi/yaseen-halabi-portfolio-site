@@ -1,6 +1,7 @@
-import { brakeSeconds, stoppedDistance, windowSeconds, type Journey } from './journey'
+import { brakeSeconds, marks, stoppedDistance, windowSeconds, type Journey } from './journey'
 
 const frameSeconds = 1 / 15 // Picture Everyday is encoded at 15 fps.
+const openingBoost = 0.25
 
 export function syncFilm(video: HTMLVideoElement, journey: Journey) {
   if (document.hidden || journey.phase === 'parked') {
@@ -20,9 +21,13 @@ export function syncFilm(video: HTMLVideoElement, journey: Journey) {
   const lastFrameTime = Math.max(0, duration - frameSeconds)
   const closingSeconds = brakeSeconds + windowSeconds
   const closingRate = Math.min(0.5, (lastFrameTime * 0.1) / closingSeconds)
-  const secondsPerUnit = (lastFrameTime - closingSeconds * closingRate) / stoppedDistance
-  let target = journey.distance * secondsPerUnit
-  let rate = journey.speed * secondsPerUnit
+  // Give the drive to the first sign a larger share of the film. Normalize by
+  // the same extra distance so the last portrait still lands on the window shot.
+  const secondsPerUnit =
+    (lastFrameTime - closingSeconds * closingRate) / (stoppedDistance + marks[0] * openingBoost)
+  const openingDistance = Math.min(journey.distance, marks[0])
+  let target = (journey.distance + openingDistance * openingBoost) * secondsPerUnit
+  let rate = journey.speed * secondsPerUnit * (journey.distance < marks[0] ? 1 + openingBoost : 1)
   if (journey.phase === 'brake' || journey.phase === 'window') {
     target += closingRate * (journey.time + (journey.phase === 'window' ? brakeSeconds : 0))
     rate += closingRate
