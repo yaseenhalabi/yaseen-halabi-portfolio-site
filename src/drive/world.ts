@@ -207,6 +207,9 @@ export function createWorld(initialNarrow: boolean) {
   const world = new T.Group(),
     rng = seeded(12097),
     districts: T.Group[] = []
+  const boundaries = [20, 64, 132, 254, 421, 700, 1100]
+  const chicagoStart = boundaries[1]
+  const farmEnd = chicagoStart - 5
   const timber = solid(0x756347),
     copper = solid(0x9d573a, 0.52, 0.35),
     iron = solid(0x26444d, 0.52, 0.45),
@@ -249,6 +252,7 @@ export function createWorld(initialNarrow: boolean) {
   })
   const gravel = solid(0xe9cda1),
     line = solid(0xeae1b7),
+    cityGround = solid(0x9c9994),
     grass = solid(0x99cf65)
   gravel.map = surfaceMap('shoulder.webp', 2.3, 2)
   grass.map = surfaceMap('meadow.webp', 66, 1.1)
@@ -281,7 +285,7 @@ export function createWorld(initialNarrow: boolean) {
   timber.map = grain
   timber.bumpMap = grain
   timber.bumpScale = 0.025
-  for (const surface of [grass, gravel, asphalt]) {
+  for (const surface of [grass, cityGround, gravel, asphalt]) {
     surface.onBeforeCompile = (shader) => {
       shader.uniforms.paper = paper
       shader.uniforms.wet = wet
@@ -313,8 +317,9 @@ export function createWorld(initialNarrow: boolean) {
     const y = terrain(s),
       y2 = terrain(s + 5)
     const waterfront = (s >= 80 && s < 110) || (s >= 130 && s < 255) || (s >= 540 && s < 585)
+    const surface = s + 5 > chicagoStart && s < boundaries[3] ? cityGround : grass
     for (const [mat, w, x, dy] of [
-      [grass, waterfront ? 156.4 : 300, waterfront ? -71.8 : 0, -0.13],
+      [surface, waterfront ? 156.4 : 300, waterfront ? -71.8 : 0, -0.13],
       [gravel, 5.75, 0, -0.068],
       [asphalt, 4.55, 0, 0],
       [line, 0.062, -2.16, 0.011],
@@ -505,21 +510,20 @@ export function createWorld(initialNarrow: boolean) {
         if (!plot) plots.set(id, (plot = new District()))
         plot.put(near ? corn : distantCorn, cornMat, x, 0, -s, h, h, h, angle)
       }
-    for (let k = 0; k < 32; k++) {
-      const z = 22 - k * 2.9,
-        x = side * 2.95
+    for (let z = 22; z - 2.92 >= -farmEnd; z -= 2.9) {
+      const x = side * 2.95
       if (side === -1 && Math.abs(z + marks[0]) < 8) continue
       farm.block(timber, x, 0.42, z, 0.115, 0.85, 0.12)
       for (const y of [0.35, 0.68]) farm.block(timber, x, y, z - 1.45, 0.055, 0.077, 2.92)
     }
   }
-  for (let k = 0; k < 6; k++) {
-    const z = 27 - k * 18,
-      x = -4.25
+  for (let z = 27; z >= -farmEnd; z -= 18) {
+    const x = -4.25
     farm.put(pole, timber, x, 3.35, z, 0.21, 6.7, 0.21)
     farm.block(timber, x, 6.2, z, 2.3, 0.17, 0.18)
     for (const off of [-0.92, 0, 0.92]) {
       farm.put(pole, ivory, x + off, 6.43, z, 0.1, 0.31, 0.1)
+      if (z - 18 < -farmEnd) continue
       farm.beam(iron, [x + off, 6.5, z], [x + off, 6.11, z - 9], 0.017)
       farm.beam(iron, [x + off, 6.11, z - 9], [x + off, 6.5, z - 18], 0.017)
     }
@@ -542,16 +546,22 @@ export function createWorld(initialNarrow: boolean) {
     farm.beam(ivory, [23 + s * 1.5, 0.12, -18.81], [23 - s * 1.5, 3.07, -18.81], 0.12, true)
   }
   farm.block(ivory, 23, 3.17, -18.83, 3.18, 0.12, 0.09)
-  for (let k = 0; k < 34; k++)
-    tree(farm, (k % 2 ? 1 : -1) * (23 + rng() * 45), 0, 28 - rng() * 99, 3 + rng() * 5)
+  for (let k = 0; k < 34; k++) {
+    const x = (k % 2 ? 1 : -1) * (23 + rng() * 45)
+    const z = T.MathUtils.lerp(28, -farmEnd + 5, rng())
+    tree(farm, x, 0, z, 3 + rng() * 5)
+  }
   addFieldFlowers(fieldEdge)
-  for (let k = 0; k < 75; k++) tree(farm, -105 + k * 2.85, 0, -89 - rng() * 14, 3.3 + rng() * 7)
-  addRidge(farm.group, -12, -118, 255, 65, 3.8, 71, 0x64893d)
-  addRidge(farm.group, 65, -133, 250, 78, 6.4, 92, 0x5e9470)
+  // The prairie horizon flanks the fields so the sightline into downtown stays open.
+  for (let k = 0; k < 75; k++) {
+    const x = (k % 2 ? 1 : -1) * (32 + Math.floor(k / 2) * 2.85)
+    tree(farm, x, 0, -farmEnd + 7 + rng() * 14, 3.3 + rng() * 7)
+  }
+  addRidge(farm.group, -92, -farmEnd + 24, 124, 48, 3.8, 71, 0x64893d)
+  addRidge(farm.group, 100, -farmEnd + 25, 136, 50, 6.4, 92, 0x5e9470)
   for (const [id, plot] of plots) farm.group.add(plot.finish(id % 100 >= 50))
   farm.group.add(fieldEdge.finish())
   world.add(farm.finish())
-  const boundaries = [20, 64, 132, 254, 421, 700, 1100]
   // Raise the next skyline during the approach to the preceding sign, while it is still on the horizon.
   const revealStarts = marks.map((_, i) => T.MathUtils.lerp(marks[i - 2] ?? 0, marks[i - 1] ?? 0, 0.45))
   function buildDistrict(i: number) {
@@ -571,7 +581,7 @@ export function createWorld(initialNarrow: boolean) {
         if (side === -1 && i < 5 && Math.abs(s - marks[i]) < 12) continue
         if (i === 0 || i === 3) {
           if (side === 1 && Math.abs(s - marks[i]) < 16) continue
-          tree(d, x, y, z, 4 + rng() * 2)
+          tree(d, x, y, -Math.min(s, end - 5), 4 + rng() * 2)
           if (i === 3) lamp(d, side * 4.8, y, z)
           if (s % 20 > 10) {
             d.put(pole, iron, side * 4.55, y + 2.55, z, 0.075, 5.1, 0.075)
@@ -881,7 +891,7 @@ export function createWorld(initialNarrow: boolean) {
     const coast = coastArrival * (1 - white)
     paper.value = white
     wet.value = london
-    farm.group.visible = distance < 91
+    farm.group.visible = distance < chicagoStart
     districts.forEach((g, i) => {
       const height = i === 0 ? 1 : T.MathUtils.smoothstep(distance, revealStarts[i], marks[i - 1])
       g.visible = height > 0 && distance < boundaries[i + 1] + 38
