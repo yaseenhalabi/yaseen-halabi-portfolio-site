@@ -4,12 +4,17 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { bar, box, canvasMap, piece, solid, sphere } from './geometry'
 import type { Journey } from './journey'
-import faceData from './driver-face.json'
+import driverAvatarUrl from '../assets/driver-avatar.glb?url'
 
 export async function loadCarBody() {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  const { scene } = await loader.loadAsync('/drive/camry-hybrid-2016.glb')
-  return scene
+  const [car, portrait] = await Promise.all([
+    loader.loadAsync('/drive/camry-hybrid-2016.glb'),
+    loader.loadAsync(driverAvatarUrl),
+  ])
+  portrait.scene.name = 'DriverHead'
+  car.scene.add(portrait.scene)
+  return car.scene
 }
 
 export function createCar(body: T.Group) {
@@ -18,7 +23,7 @@ export function createCar(body: T.Group) {
   const wheels = body.children.filter((part) => part.name.startsWith('Wheel'))
   const pane = body.getObjectByName('DriverGlass') as T.Mesh
   const tailpipe = new T.Vector3(0.615, 0.215, 2.308)
-  const skin = solid(0xc98e73, 0.87),
+  const skin = solid(0xd29a7b, 0.87),
     cloth = solid(0x244959, 0.91)
   let tailLights: T.MeshStandardMaterial | undefined
   const reflective = new Set<T.MeshStandardMaterial>()
@@ -64,26 +69,10 @@ export function createCar(body: T.Group) {
   car.add(driver)
   const torso = piece(driver, sphere, cloth, 0, -0.208, 0.025, 0.194, 0.223, 0.12)
   torso.rotation.x = 0.09
-  piece(driver, sphere, skin, 0, -0.018, 0.005, 0.057, 0.088, 0.057)
-  const head = new T.Group()
+  const neck = piece(driver, sphere, skin, 0, -0.018, 0.005, 0.057, 0.088, 0.057)
+  const head = body.getObjectByName('DriverHead')!
   driver.add(head)
-  const faceGeo = new T.BufferGeometry()
-  faceGeo.setAttribute('position', new T.Float32BufferAttribute(faceData.position, 3))
-  faceGeo.setAttribute('uv', new T.Float32BufferAttribute(faceData.uv, 2))
-  faceGeo.setIndex(faceData.triangles)
-  faceGeo.computeVertexNormals()
-  const faceMap = new T.TextureLoader().load('/drive/driver-face.webp')
-  faceMap.colorSpace = T.SRGBColorSpace
-  const face = new T.MeshStandardMaterial({
-    map: faceMap,
-    emissiveMap: faceMap,
-    emissive: 0x777777,
-    roughness: 1,
-    side: T.DoubleSide,
-  })
-  piece(head, faceGeo, face, 0, 0.082, 0.07, 0.215, 0.215, 0.215)
-  const hair = solid(0x2a201d, 0.97)
-  piece(head, sphere, hair, 0, 0.114, -0.059, 0.096, 0.117, 0.069)
+  head.rotation.order = 'YXZ'
   // Separate arm pivots keep the elbow on the door and the hand clear of the face.
   const upperArm = new T.Group(),
     forearm = new T.Group()
@@ -181,9 +170,10 @@ export function createCar(body: T.Group) {
       lastPose = ending
       driver.position.set(-0.455 - ending * 0.262, 1.01 + ending * 0.115, -0.22 + ending * 0.15)
       driver.rotation.z = ending * 0.37
-      head.position.set(-ending * 0.077, 0.027, 0)
-      head.rotation.y = -Math.PI + ending * 1.29
-      head.rotation.x = -ending * 0.16
+      neck.position.x = -ending * 0.022
+      head.position.set(-ending * 0.053, 0.027, 0)
+      head.rotation.y = -Math.PI + ending * 1.37
+      head.rotation.x = -ending * 0.50
       shoulder.set(-0.595 - ending * 0.212, 0.94 + ending * 0.135, -0.19 + ending * 0.14)
       elbow.set(-0.68 - ending * 0.3, 0.78 + ending * 0.195, -0.28 + ending * 0.16)
       wrist.set(-0.5 - ending * 0.52, 0.8 + ending * 0.153, -0.57 + ending * 0.22)

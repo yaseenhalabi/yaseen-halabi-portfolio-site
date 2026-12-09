@@ -43,7 +43,8 @@ export function mountDrive(
     if (o instanceof T.Mesh && !o.material.transparent) {
       // The opaque shell and tires cast the vehicle silhouette. Trim and cabin details receive it.
       o.castShadow = o.material.name === 'Attitude Black metallic' || o.material.name === 'Tire'
-      o.receiveShadow = true
+      // Keep the driver's expression legible under the roof during the window close-up.
+      o.receiveShadow = o.material.name !== 'Driver portrait'
     }
   })
   const fog = new T.FogExp2(0xd6cdb3, 0.008)
