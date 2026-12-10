@@ -215,6 +215,9 @@ function App() {
       <main
         inert={loading !== null}
         className={'drive ' + (started ? 'is-driving' : 'is-parked') + ' phase-' + phase}
+        onClick={(event) => {
+          if (event.target instanceof Element && !event.target.closest('a, button')) drive()
+        }}
       >
         <div
           className="drive-canvas"
