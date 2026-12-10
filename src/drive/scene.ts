@@ -10,6 +10,7 @@ export function mountDrive(
   host: HTMLDivElement,
   signLinks: HTMLElement,
   body: T.Group,
+  textureUrl: (url: string) => string,
   j: Journey,
   onFrame: (dt: number) => void,
   onFailure: () => void,
@@ -25,20 +26,17 @@ export function mountDrive(
   renderer.domElement.setAttribute('aria-hidden', 'true')
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(45, 1, 0.045, 340)
-  let districtsPrepared = 0,
-    texturesLoaded = 0,
-    texturesSettled = false,
-    reportedReady = false
-  const reportLoading = () => onLoading(0.35 * districtsPrepared + 0.6 * texturesLoaded)
+  let texturesSettled = false, reportedReady = false
   const manager = new T.LoadingManager(
     () => {
       texturesSettled = true
+      if (!reportedReady) schedule()
     },
     (_, loaded, total) => {
-      texturesLoaded = loaded / total
-      if (!reportedReady) reportLoading()
+      if (!reportedReady) onLoading(0.95 * loaded / total)
     },
   )
+  manager.setURLModifier(textureUrl)
   manager.onStart = () => {
     texturesSettled = false
   }
@@ -154,7 +152,6 @@ export function mountDrive(
     })
   }
   reflectDistrict(0)
-  for (let district = 1; district <= stops.length + 1; district++) void reflection(district)
   const shade = canvasMap(128, 128, (c) => {
     const g = c.createRadialGradient(64, 64, 4, 64, 64, 64)
     g.addColorStop(0, 'rgba(15,12,10,.87)')
@@ -236,11 +233,7 @@ export function mountDrive(
     shadowTime = -Infinity
   function render(now: number) {
     request = 0
-    if (disposed || document.hidden) return
-    if (districtsPrepared < 1) {
-      districtsPrepared = world.prepareNextDistrict()
-      reportLoading()
-    }
+    if (disposed || document.hidden || (!reportedReady && !texturesSettled)) return
     const elapsed = last ? Math.max(0, (now - last) / 1000) : 0
     const dt = Math.min(0.12, elapsed)
     last = now
@@ -335,6 +328,7 @@ export function mountDrive(
     camera.updateProjectionMatrix()
     sky.position.copy(camera.position)
     reflectDistrict(district)
+    if (phase !== 'parked' && district < stops.length + 1) void reflection(district + 1)
     // Parked shadows are static. During the drive refresh them as the road moves,
     // and keep following the moving arm during the final window shot.
     if (
@@ -363,7 +357,7 @@ export function mountDrive(
       // The board passes behind the car during the initial turn of the camera.
       signLinks.style.visibility = time < 0.55 ? 'hidden' : 'visible'
     }
-    if (!reportedReady && districtsPrepared === 1 && texturesSettled) {
+    if (!reportedReady && texturesSettled) {
       reportedReady = true
       onLoading(1)
     }

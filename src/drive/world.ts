@@ -1105,13 +1105,6 @@ export function createWorld(initialNarrow: boolean, manager: T.LoadingManager) {
     districts.push(g)
   }
   buildDistrict(0)
-  // Prepare one district per frame behind the loading screen. Visibility still
-  // follows the car, but entering a new city no longer starts a download or build.
-  function prepareNextDistrict() {
-    const count = stops.length + 1
-    if (districts.length < count) buildDistrict(districts.length)
-    return districts.length / count
-  }
   let narrowSigns = initialNarrow
   const posts = solid(0x858d83, 0.5, 0.45),
     signs: T.Mesh<T.BoxGeometry, T.MeshStandardMaterial>[] = [],
@@ -1164,6 +1157,11 @@ export function createWorld(initialNarrow: boolean, manager: T.LoadingManager) {
     return T.MathUtils.smoothstep(distance, marks[district - 1] + 4, boundaries[district])
   }
   function update(distance: number, clock: number, walkTime = clock) {
+    // Build the next district before its skyline starts rising into view.
+    const next = districts.length
+    if (distance > 0 && next <= stops.length && distance >= revealStarts[next] - 24) {
+      buildDistrict(next)
+    }
     breeze.value = clock
     const londonArrival = arrival(distance, 2)
     const campusArrival = arrival(distance, 3)
@@ -1200,7 +1198,6 @@ export function createWorld(initialNarrow: boolean, manager: T.LoadingManager) {
     signs,
     update,
     resize,
-    prepareNextDistrict,
     dispose: () => {
       walkers.forEach((crowd) => crowd.dispose())
     },

@@ -12,10 +12,22 @@
   --drive-body: 'Helvetica Neue', Arial, sans-serif;
 }
 @font-face {
+  font-family: 'Drive Heading';
+  src: url('/src/assets/drive-title.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
   font-family: 'Drive Serif';
   src: url('/drive/instrument-serif.woff2') format('woff2');
   font-display: swap;
 }
+* { box-sizing: border-box; }
+body, h1, h2, p, ol { margin: 0; }
+ol { padding: 0; }
+body { line-height: 1.5; }
+[hidden], .drive, .drive-enabled .drive-history { display: none; }
+.drive-enabled .drive { display: block; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 html,
 body {
   overflow-x: clip;
@@ -72,6 +84,7 @@ body {
   text-wrap: balance;
 }
 .drive-heading h1 {
+  font-family: 'Drive Heading', var(--drive-title);
   font-size: clamp(4rem, 8.8vw, 8rem);
   letter-spacing: -0.046em;
   text-shadow: 0 2px 22px var(--drive-shadow);
@@ -157,6 +170,8 @@ body {
   border: 1px solid var(--drive-paper);
   border-radius: 50%;
 }
+.drive-audio[aria-pressed="true"] svg:last-child,
+.drive-audio[aria-pressed="false"] svg:first-child { display: none; }
 .drive-audio svg {
   width: 20px;
 }
@@ -239,6 +254,7 @@ body {
   font: 600 42px/1 var(--drive-body);
 }
 .drive-sign-links a {
+  color: inherit;
   display: inline-flex;
   align-items: center;
   min-height: 80px;
@@ -299,4 +315,36 @@ body {
   .drive-controls {
     transition: none;
   }
+}
+
+.drive-poster, .drive-poster img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.drive.is-starting .drive-poster { filter: blur(4px) brightness(.72); }
+.is-starting .drive-controls { visibility: hidden; }
+#drive-loading {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(52vw, 224px);
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 32%);
+}
+#drive-loading::after {
+  content: '';
+  display: block;
+  height: 100%;
+  background: #fff;
+  transform: scaleX(var(--loaded, .02));
+  transform-origin: left;
+  transition: transform 120ms ease-out;
 }

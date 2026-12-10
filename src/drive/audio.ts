@@ -1,3 +1,4 @@
+import musicUrl from '../assets/ready-to-fly-from-50.m4a'
 import type { Journey, Phase } from './journey'
 
 // A combustion waveform supplies the firing pulses. Filtered noise supplies tires,
@@ -22,9 +23,8 @@ export class DriveAudio {
   muted = true
 
   constructor() {
-    this.music.preload = 'auto'
-    // Buffer the cut at 0:50 while the scene loads. Play only on the drive gesture.
-    this.music.src = '/drive/ready-to-fly-from-50.mp3'
+    this.music.preload = 'none'
+    this.music.src = this.music.canPlayType('audio/mp4; codecs="mp4a.40.2"') ? musicUrl : '/drive/ready-to-fly-from-50.mp3'
     this.music.volume = 0.45
   }
   private build() {
@@ -75,6 +75,18 @@ export class DriveAudio {
     src.start()
     return gain
   }
+  async prepare(enabled: boolean) {
+    // Grant playback in the tap handler, then hold the soundtrack at its first sample.
+    if (enabled && !this.context) this.build()
+    if (enabled) void this.context?.resume().catch(() => {})
+    this.music.muted = true
+    await this.music.play().then(() => {
+      if (!this.active) {
+        this.music.pause()
+        this.music.currentTime = 0
+      }
+    }).catch(() => {})
+  }
   async start(enabled: boolean) {
     this.active = true
     await this.setMuted(!enabled)
@@ -82,7 +94,7 @@ export class DriveAudio {
   }
   async setMuted(muted: boolean) {
     this.muted = muted
-    this.music.muted = muted
+    this.music.muted = !this.active || muted
     if (!muted && !this.context) this.build()
     if (this.context && !muted) void this.context.resume().catch(() => {})
     if (this.master) this.master.gain.value = muted ? 0 : 0.65

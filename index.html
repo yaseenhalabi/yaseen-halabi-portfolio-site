@@ -1,94 +1,39 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="shortcut icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#164844" />
-    <style>
-      /* Hallmark · existing portfolio · component: the parked scene coming into focus */
-      /* The captures are Gaussian-blurred at full resolution so only the bar needs to animate. */
-      /* Hallmark · waive 7b · pure white is confined to the progress indicator · The requested white bar stays visible over the blurred drive */
-      :root {
-        --loading-shade: #afb2b5;
-        --loading-track: rgb(255 255 255 / 32%);
-        --loading-fill: #fff;
-      }
-      #drive-loading { display: none; }
-      .drive-cover #drive-loading {
-        --preview-avif: url('/src/assets/loading-landscape.avif');
-        --preview-webp: url('/src/assets/loading-landscape.webp');
-        position: fixed;
-        inset: 0;
-        z-index: 9999;
-        display: grid;
-        place-items: center;
-        background: var(--loading-shade) var(--preview-webp) center / cover no-repeat;
-        background-blend-mode: multiply;
-      }
-      @supports (background-image: image-set(url('') type('image/avif'))) {
-        .drive-cover #drive-loading {
-          background-image: image-set(var(--preview-avif) type('image/avif'), var(--preview-webp) type('image/webp'));
-        }
-      }
-      @media (max-aspect-ratio: 83/100) {
-        .drive-cover #drive-loading {
-          --preview-avif: url('/src/assets/loading-portrait.avif');
-          --preview-webp: url('/src/assets/loading-portrait.webp');
-        }
-      }
-      #drive-loading::before, #drive-loading::after {
-        content: '';
-        grid-area: 1 / 1;
-        width: min(52vw, 224px);
-        height: 4px;
-        border-radius: 2px;
-        background: var(--loading-track);
-      }
-      #drive-loading::after {
-        background: var(--loading-fill);
-        transform: scaleX(var(--loaded, 0.02));
-        transform-origin: left;
-      }
-      @media (prefers-reduced-motion: no-preference) {
-        #drive-loading::after { transition: transform 120ms ease-out; }
-        #drive-loading[data-ready] { animation: reveal-drive 140ms ease-out 100ms forwards; }
-        @keyframes reveal-drive { to { opacity: 0; } }
-      }
-    </style>
-    <script>
-      if (location.pathname === '/' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        document.documentElement.classList.add('drive-cover')
-        const model = document.createElement('link')
-        model.rel = 'preload'
-        model.as = 'fetch'
-        model.crossOrigin = 'anonymous'
-        model.href = '/drive/camry-hybrid-2016.glb'
-        document.head.append(model)
-      }
-    </script>
-    <script async src="https://cloud.umami.is/script.js" data-website-id="dc25ef35-5c78-4a13-a268-54ad1cd61f9f"></script>
     <meta name="description" content="Drive through Yaseen Halabi’s journey as a product engineer, from the cornfields of Champaign to San Francisco." />
     <title>Yaseen Halabi [portfolio]</title>
+    <style>@import "/src/drive.css";</style>
+    <script>
+      // Some static hosts rewrite clean URLs to the homepage.
+      const gallery = location.pathname.match(/^\/(projects|life)\/?$/)
+      if (gallery) location.replace('/' + gallery[1] + '/index.html' + location.search + location.hash)
+      else if (window.WebGL2RenderingContext && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.documentElement.classList.add('drive-enabled')
+        const car = document.createElement('link')
+        car.rel = 'preload'
+        car.as = 'fetch'
+        car.crossOrigin = 'anonymous'
+        car.fetchPriority = 'low'
+        car.href = '/drive/camry-hybrid-2016.glb'
+        document.head.append(car)
+        window.addEventListener('error', event => {
+          if (event.target instanceof HTMLScriptElement && event.target.type === 'module') {
+            document.documentElement.classList.remove('drive-enabled')
+          }
+        }, true)
+      }
+    </script>
+    <script async fetchpriority="low" src="https://cloud.umami.is/script.js" data-website-id="dc25ef35-5c78-4a13-a268-54ad1cd61f9f"></script>
   </head>
   <body>
-    <div id="root">
-      <div id="drive-loading" role="progressbar" aria-label="Loading drive" aria-valuemin="0" aria-valuemax="100" aria-valuenow="2"></div>
-    </div>
-    <noscript><main><h1>Yaseen Halabi</h1><p>Product Engineer</p><ol>
-      <li>I came to Champaign to study computer science at <a href="https://illinois.edu/" target="_blank" rel="noopener noreferrer">UIUC</a>.</li>
-      <li>In Chicago, I joined <a href="https://pathlit.com/" target="_blank" rel="noopener noreferrer">Pathlit</a> as a founding engineer during freshman year.</li>
-      <li>In London, I helped land <a href="https://zymbly.com/" target="_blank" rel="noopener noreferrer">Zymbly</a>’s first contracts and customer as its sole founding engineer. Zymbly later got into YC.</li>
-      <li>Back in Champaign, <a href="https://trydelay.app/" target="_blank" rel="noopener noreferrer">Delay</a> reached 12,000 downloads and 400 paying subscribers. <a href="https://eventsatuiuc.com/" target="_blank" rel="noopener noreferrer">EventsAtUIUC</a> reached 10,000 page views.</li>
-      <li>In San Francisco, I became <a href="https://arcade.software/" target="_blank" rel="noopener noreferrer">Arcade</a>’s first intern and a Kleiner Perkins Fellow.</li>
-    </ol><a href="mailto:yaseenhalabi@gmail.com">Contact me at yaseenhalabi@gmail.com.</a>
-    <nav aria-label="Personal profiles">
-      <a href="https://github.com/yaseenhalabi" target="_blank" rel="noopener noreferrer">GitHub</a>
-      <a href="https://www.linkedin.com/in/yaseenhalabi/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
-      <a href="https://x.com/yazinhal" target="_blank" rel="noopener noreferrer">X</a>
-    </nav></main></noscript>
-    <script type="module" src="/src/main.tsx"></script>
+    <!-- parked drive and timeline -->
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
