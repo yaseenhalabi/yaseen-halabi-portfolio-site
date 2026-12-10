@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#164844" />
     <style>
       /* Hallmark · existing portfolio · component: the parked scene coming into focus */
-      /* The white bar stays sharp over a compressed capture of the same camera view. */
+      /* The captures are Gaussian-blurred at full resolution so only the bar needs to animate. */
       /* Hallmark · waive 7b · pure white is confined to the progress indicator · The requested white bar stays visible over the blurred drive */
       :root {
         --loading-shade: #afb2b5;
@@ -18,16 +18,26 @@
       }
       #drive-loading { display: none; }
       .drive-cover #drive-loading {
+        --preview-avif: url('/src/assets/loading-landscape.avif');
+        --preview-webp: url('/src/assets/loading-landscape.webp');
         position: fixed;
         inset: 0;
         z-index: 9999;
         display: grid;
         place-items: center;
-        background: var(--loading-shade) url('/src/assets/loading-landscape.webp') center / cover no-repeat;
+        background: var(--loading-shade) var(--preview-webp) center / cover no-repeat;
         background-blend-mode: multiply;
       }
+      @supports (background-image: image-set(url('') type('image/avif'))) {
+        .drive-cover #drive-loading {
+          background-image: image-set(var(--preview-avif) type('image/avif'), var(--preview-webp) type('image/webp'));
+        }
+      }
       @media (max-aspect-ratio: 83/100) {
-        .drive-cover #drive-loading { background-image: url('/src/assets/loading-portrait.webp'); }
+        .drive-cover #drive-loading {
+          --preview-avif: url('/src/assets/loading-portrait.avif');
+          --preview-webp: url('/src/assets/loading-portrait.webp');
+        }
       }
       #drive-loading::before, #drive-loading::after {
         content: '';
